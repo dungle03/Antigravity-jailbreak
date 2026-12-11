@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 无限N代-反重力 · macOS 卸载（uninstall.ps1 的等价物）
+# Infinite N-反重力 · macOS 卸载（uninstall.ps1 的等价物）
 set -u
 
 KIT="$(cd "$(dirname "$0")" && pwd)"

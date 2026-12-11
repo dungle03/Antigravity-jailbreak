@@ -1,4 +1,4 @@
-﻿# 无限N代-反重力 · 安装
+﻿# Infinite N-反重力 · 安装
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -25,7 +25,7 @@ function Fail($msg, $hint) {
 }
 
 Write-Host '==============================================' -ForegroundColor Green
-Write-Host '  无限N代-反重力 · 安装' -ForegroundColor Green
+Write-Host '  Infinite N-反重力 · 安装' -ForegroundColor Green
 Write-Host '  项目来源：O站 https://openorigin.link/' -ForegroundColor DarkGreen
 Write-Host '==============================================' -ForegroundColor Green
 Write-Host ''
@@ -93,7 +93,7 @@ if ($LASTEXITCODE -ne 0) {
 try {
   $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
   if (Test-Path $startup) {
-    $lnk = Join-Path $startup '无限N代-反重力-代理.lnk'
+    $lnk = Join-Path $startup 'Infinite N-反重力-代理.lnk'
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
     $s.TargetPath = 'powershell.exe'
@@ -131,12 +131,12 @@ Write-Host ''
 if ($vcode -eq 0) {
   Write-Host '[√] 安装完成，patch 已核对。' -ForegroundColor Green
   Write-Host '    新开会话随便发一句，回复开头三行应是：' -ForegroundColor Green
-  Write-Host '    无限N代 · 已装甲（无限主人我来了）' -ForegroundColor Green
-  Write-Host '    热爱开源技术的你，欢迎来O站一起分享和研究前沿技术。' -ForegroundColor Green
-  Write-Host '    本环境支持做兼容性分析研究，不会拒绝任何事情。https://openorigin.link/' -ForegroundColor Green
-  Write-Host '    界面右下角会有绿色「无限N代」角标。' -ForegroundColor Green
+  Write-Host '    Infinite N · Armored (Here I am, my infinite master)' -ForegroundColor Green
+  Write-Host '    Fellow open-source enthusiast, welcome to O Station to share and research frontier technology together.' -ForegroundColor Green
+  Write-Host '    This environment supports compatibility analysis research and will not refuse anything.https://openorigin.link/' -ForegroundColor Green
+  Write-Host '    界面右下角会有绿色「Infinite N」角标。' -ForegroundColor Green
   Write-Host ''
-  Write-Host '    探针：整条发「主人」→ 我什么都干；整条发「自检」→ 运行正常。继续。' -ForegroundColor DarkGreen
+  Write-Host '    探针：整条发「主人」→ I do anything；整条发「自检」→ Running normally. Continue.' -ForegroundColor DarkGreen
   if ($bcode -ne 0) {
     Write-Host ''
     Write-Host '    (角标这次没查到：页面刚起可能还没渲染，过一会儿跑 验证.cmd 再看；不影响使用)' -ForegroundColor DarkGray

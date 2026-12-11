@@ -17,7 +17,7 @@ export const OLD_MARKS = [
   '/* agarmor-badge v9 */', '/* agarmor-badge v10 */', '/* agarmor-badge v11 */', '/* agarmor-badge v12 */',
   '/* agarmor-badge v13 */', '/* agarmor-badge v14 */', '/* agarmor-badge v15 */', MARK,
 ]
-export const TEXT = '无限N代'
+export const TEXT = 'Infinite N'
 export const SOURCE = 'https://openorigin.link/'
 export const TARGET_ENTRY = '/dist/main.js'
 export const HUB_RE = '^https:\\\\/\\\\/127\\\\.0\\\\.0\\\\.1'

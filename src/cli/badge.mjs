@@ -76,7 +76,7 @@ export async function run(cfg, { flags, opts, rest }) {
       out.pages.push({ url: p.url, ...parsed })
     }
     out.pass = Boolean(inAsar) && out.pages.length > 0 &&
-      out.pages.every((p) => p.has && p.inside && !p.covered && p.visible && String(p.text || '').trim() === '无限N代')
+      out.pages.every((p) => p.has && p.inside && !p.covered && p.visible && String(p.text || '').trim() === 'Infinite N')
     if (flags.json) { console.log(JSON.stringify(out, null, 2)); return out.pass ? EXIT.OK : EXIT.ACTION }
     log.raw('asar 内已装: ' + (inAsar ? '是' : '否'))
     for (const p of out.pages) {

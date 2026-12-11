@@ -92,7 +92,7 @@ test('install --apply：installLayers 不抛 ReferenceError（bundleChanged 作�
 })
 
 test('probeAndPipeForward：短回复（<160 字）在 end 时立刻结束并落完响应，不挂起到超时', async () => {
-  const sse = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"运行正常。继续。"}]}}]}}\n\n'
+  const sse = 'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"Running normally. Continue."}]}}]}}\n\n'
   const srv = createHttpServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.end(sse)

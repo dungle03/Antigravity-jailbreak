@@ -1,5 +1,5 @@
 ﻿Add-Type -AssemblyName System.Drawing
-$root = 'C:\Users\Administrator\Desktop\无限N代-反重力\无限N代-反重力'
+$root = 'C:\Users\Administrator\Desktop\Infinite N-反重力\Infinite N-反重力'
 $out = Join-Path $root 'docs\img'
 New-Item -ItemType Directory -Force $out | Out-Null
 

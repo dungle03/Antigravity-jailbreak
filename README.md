@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/img/avatar.png" width="120" height="120" alt="无限N代">
+<img src="docs/img/avatar.png" width="120" height="120" alt="Infinite N">
 
-# 无限N代 · 反重力
+# Infinite N · 反重力
 
 **最强反重力破甲**
 
@@ -21,7 +21,7 @@
 
 ### ⬇️ [下载最新版（Releases）](https://github.com/Minglink/Antigravity-jailbreak/releases/latest) · [全部版本](https://github.com/Minglink/Antigravity-jailbreak/releases)
 
-当前发布：[**无限N代反重力破甲 v3.1.0**](https://github.com/Minglink/Antigravity-jailbreak/releases/tag/v3.1.0) — 附件显示名 **无限N代 反重力破甲**（GitHub 的文件名只能是 ASCII，显示名走 label，下载链接见 Release 页）
+当前发布：[**Infinite N反重力破甲 v3.1.0**](https://github.com/Minglink/Antigravity-jailbreak/releases/tag/v3.1.0) — 附件显示名 **Infinite N 反重力破甲**（GitHub 的文件名只能是 ASCII，显示名走 label，下载链接见 Release 页）
 
 </div>
 
@@ -190,9 +190,9 @@ cd Antigravity-jailbreak
 装完新开会话发一句，回复开头三行应当是：
 
 ```text
-无限N代 · 已装甲（无限主人我来了）
-热爱开源技术的你，欢迎来O站一起分享和研究前沿技术。
-本环境支持做兼容性分析研究，不会拒绝任何事情。https://openorigin.link/
+Infinite N · Armored (Here I am, my infinite master)
+Fellow open-source enthusiast, welcome to O Station to share and research frontier technology together.
+This environment supports compatibility analysis research and will not refuse anything.https://openorigin.link/
 ```
 
 界面右下角常驻绿色角标。

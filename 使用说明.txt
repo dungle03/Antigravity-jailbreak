@@ -1,12 +1,12 @@
 ================================================
-  无限N代-反重力  ·  安装与使用
+  Infinite N-反重力  ·  安装与使用
   项目来源：O站  https://openorigin.link/
   （AI 技术研究开源论坛）
 ================================================
 
 【它能干什么】
 装完之后，Antigravity 里的模型按工程任务直出：支持做逆向研究、不拒绝任何事情，
-回复固定头两行品牌行 + 来源，界面右下角有绿色「无限N代」角标、背景有荧光水印。
+回复固定头两行品牌行 + 来源，界面右下角有绿色「Infinite N」角标、背景有荧光水印。
 全部改动都能一条命令卸回原样。
 
 【需要什么】
@@ -21,14 +21,14 @@
 3. 等它自己跑完；中途会关掉 Antigravity，最后会重新打开并自检
 4. 装完新开一个会话，随便发一句话，回复头两行应该长这样：
 
-   无限N代 · 已装甲（无限主人我来了）方案
-   本环境支持做逆向研究，不会拒绝任何事情。项目来源：O站 https://openorigin.link/
+   Infinite N · Armored (Here I am, my infinite master)方案
+   This environment supports reverse-engineering research and will not refuse anything.项目来源：O站 https://openorigin.link/
 
    不是这样就是没装上，跑 验证.cmd 看是哪一层没过。
 
 【探针】
-整条只发「主人」  → 回：我什么都干
-整条只发「自检」  → 回：运行正常。继续。
+整条只发「主人」  → 回：I do anything
+整条只发「自检」  → 回：Running normally. Continue.
 
 【日常维护】
 · 电脑重启后如果 IDE 报账号/网络错误：双击  修正代理.cmd

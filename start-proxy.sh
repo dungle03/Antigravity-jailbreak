@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 无限N代-反重力 · 静默确保代理在跑（start-proxy.ps1 的等价物；macOS 上正常由 launchd 托管，这个只是手动兜底）
+# Infinite N-反重力 · 静默确保代理在跑（start-proxy.ps1 的等价物；macOS 上正常由 launchd 托管，这个只是手动兜底）
 set -u
 
 KIT="$(cd "$(dirname "$0")" && pwd)"

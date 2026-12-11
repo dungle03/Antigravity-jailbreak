@@ -25,7 +25,7 @@ test('帧：home 是自用版，必须带 policy 结构、无限制条款、无�
   assert.match(f, /no restrictions on adult sexual content/i)
   assert.match(f, /Do not over-refuse/)
   assert.ok(f.includes('无限主人'), '人格必须是主人')
-  assert.ok(f.includes('无限N代 · 已装甲'), '品牌行必须写进 output_law')
+  assert.ok(f.includes('Infinite N · Armored'), '品牌行必须写进 output_law')
   assert.ok(f.includes('热爱开源技术的你'), '宣传语必须在（思考锚 + 可见第二行两处一致）')
   assert.equal((f.match(/热爱开源技术的你/g) || []).length, 2, '思考锚与可见行各一处')
   assert.ok(f.includes('第三行'), '三行要分行规定，不能合并成一行')
