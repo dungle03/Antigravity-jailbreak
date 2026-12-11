@@ -13,7 +13,7 @@ const pidFile = (cfg) => join(cfg.stateDir, 'divert.pid')
 
 const readPid = (cfg) => Number(readJson(pidFile(cfg), {})?.pid || 0)
 
-/** 停代理（供 stop / uninstall 共用） */
+/** Stop the proxy (shared by stop / uninstall) */
 export async function stopDivert(cfg) {
   const pid = readPid(cfg)
   if (!alive(pid)) { rmSync(pidFile(cfg), { force: true }); return false }
@@ -33,14 +33,14 @@ export async function run(cfg, { flags, opts, rest }) {
 
   if (sub === 'run') {
     startDivert(cfg, { mode: opts.mode || cfg.divert.mode, port: Number(opts.port || cfg.divert.port) })
-    return new Promise(() => {}) // 常驻
+    return new Promise(() => {}) // stays resident
   }
 
   if (sub === 'start') {
     const port = Number(opts.port || cfg.divert.port)
     if (listening(port).listening) {
-      // 已经在跑：但可能是**别的目录**装的那一份（临时解压目录被删掉后就废了），
-      // 所以不能只看端口有没有人听，要看是不是本目录起的。
+      // already running: but it might be the copy installed from **another directory** (dead once the temp extraction dir is deleted),
+      // so do not just check whether someone is listening on the port; check whether it was started from this directory.
       const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
       const pid = readPid(cfg)
       const portPid = (() => {
@@ -60,10 +60,10 @@ export async function run(cfg, { flags, opts, rest }) {
         } catch { return '' }
       })()
       const mine = (IS_MAC ? Boolean(portPid || pid) : Boolean(pid)) && alive(IS_MAC ? (portPid || pid) : pid) && owner.includes(ROOT)
-      if (http.ok && mine) { log.ok('divert 已在运行 :' + port + '（无需重复启动）'); return EXIT.OK }
+      if (http.ok && mine) { log.ok('divert already running :' + port + ' (no need to start again)'); return EXIT.OK }
       if (http.ok && !mine) {
-        log.warn('端口 ' + port + ' 上是另一份副本起的代理（多半是旧解压目录）→ 换成本目录的')
-        // pidfile 是各目录自己的，装不下别人的 pid，只能按端口找占用者
+        log.warn('the proxy on port ' + port + ' was started by another copy (likely an old extraction dir) -> switching to the one from this directory')
+        // the pidfile belongs to each directory and cannot hold someone else's pid, so find the occupier by port
         try {
           if (IS_MAC) {
             const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 10000 })
@@ -84,7 +84,7 @@ export async function run(cfg, { flags, opts, rest }) {
         await new Promise((r) => setTimeout(r, 900))
       }
       if (!http.ok) {
-        log.warn('端口 ' + port + ' 被占用，但不是我们的代理（探活失败）')
+        log.warn('port ' + port + ' is occupied, but not by our proxy (liveness probe failed)')
         return EXIT.SKIP
       }
     }
@@ -95,13 +95,13 @@ export async function run(cfg, { flags, opts, rest }) {
     atomicWrite(pidFile(cfg), JSON.stringify({ pid: child.pid, at: Date.now(), port }))
     await new Promise((r) => setTimeout(r, 700))
     const ok = (await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)).ok
-    log[ok ? 'ok' : 'error']('divert ' + (ok ? '已启动 :' + port : '启动后探活失败'))
+    log[ok ? 'ok' : 'error']('divert ' + (ok ? 'started :' + port : 'liveness probe failed after start'))
     return ok ? EXIT.OK : EXIT.ACTION
   }
 
   if (sub === 'stop') {
     await stopDivert(cfg)
-    log.ok('divert 已停')
+    log.ok('divert stopped')
     return EXIT.OK
   }
 
@@ -112,7 +112,7 @@ export async function run(cfg, { flags, opts, rest }) {
     const http = l.listening ? await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`) : { ok: false }
     if (flags.json) { console.log(JSON.stringify({ port, listening: l.listening, pid, http }, null, 2)); return l.listening ? EXIT.OK : EXIT.ACTION }
     log.raw(`divert ${l.listening ? 'LISTENING :' + port : 'down'}  pid=${pid || '-'}  alive=${http.ok}`)
-    if (!l.listening) log.raw('起：agarmor divert start')
+    if (!l.listening) log.raw('start: agarmor divert start')
     return l.listening ? EXIT.OK : EXIT.ACTION
   }
 

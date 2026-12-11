@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Infinite N-反重力 · 静默确保代理在跑（start-proxy.ps1 的等价物；macOS 上正常由 launchd 托管，这个只是手动兜底）
+# Infinite N · Antigravity · silently ensure the proxy is running (the equivalent of start-proxy.ps1; on macOS launchd normally manages it, this is just a manual fallback)
 set -u
 
 KIT="$(cd "$(dirname "$0")" && pwd)"
@@ -14,5 +14,5 @@ case "$ST" in
 esac
 
 mkdir -p "$KIT/logs"
-echo "$(date '+%Y-%m-%dT%H:%M:%S') 代理未在跑，重新拉起" >>"$KIT/logs/autostart.log"
+echo "$(date '+%Y-%m-%dT%H:%M:%S') proxy not running, restarting it" >>"$KIT/logs/autostart.log"
 "$NODE_BIN" "$CLI" divert start >>"$KIT/logs/autostart.log" 2>&1

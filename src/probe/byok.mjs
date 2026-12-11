@@ -1,12 +1,12 @@
-// BYOK 侦测（只读、软信号）
+// BYOK detection (read-only, soft signal)
 //
-// 2.38.0 起宿主自带 BYOK（Settings > Models > API Keys），本地对话与 commit message
-// 直接走公开 Gemini Developer API，**不经过 cloud_code_endpoint** —— 也就是说开了 BYOK，
-// asar 改道 / 出站整形 / exe 判官补丁全都不在这条链路上。而且它零自动回退：
-// key 一限额就整体失败，用户很容易归因为"装了装甲才不稳"。
+// Since 2.38.0 the host ships BYOK (Settings > Models > API Keys); local chat and commit messages
+// go straight to the public Gemini Developer API, **bypassing cloud_code_endpoint** -- meaning that with BYOK enabled,
+// asar divert / egress shaping / exe judge patches are all off this path. And it has zero automatic fallback:
+// once the key hits its quota everything fails, and users easily blame it on "instability after installing armor".
 //
-// 这里只做"看见就说"，不判红：开 BYOK 是正当选择，只是要知道代价。
-// 探不到不等于没开（key 存在操作系统凭据库里时，本地文件里可能一个字都没有）。
+// Here we only "say what we see", never flag it: enabling BYOK is a legitimate choice -- just know the cost.
+// Not detecting it does not mean it is off (when the key lives in the OS credential store, the local files may not contain a single trace).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,7 +20,7 @@ function hasToken(file) {
   } catch { return false }
 }
 
-/** 返回 { detected, hits: [文件…] }；未命中就是未命中，不猜 */
+/** Returns { detected, hits: [files…] }; a miss is a miss, no guessing */
 export function detectByok(userDataDir) {
   const hits = []
   if (!userDataDir) return { detected: false, hits }
@@ -32,11 +32,11 @@ export function detectByok(userDataDir) {
       if (!/\.(log|ldb)$/.test(n)) continue
       if (hasToken(join(ldb, n))) hits.push('Local Storage/leveldb/' + n)
     }
-  } catch { /* 没有这个目录就算了 */ }
+  } catch { /* no such directory -- ignore */ }
   return { detected: hits.length > 0, hits }
 }
 
 export function byokNote(r) {
   if (!r?.detected) return ''
-  return 'BYOK 已启用：本地对话走公开 Gemini Developer API，不经过本机改道（L3/L4/L5 不接管）；只想用套餐就删掉 key'
+  return 'BYOK enabled: local chat goes to the public Gemini Developer API, bypassing the local divert (L3/L4/L5 do not take over); delete the key if you only want the plan'
 }

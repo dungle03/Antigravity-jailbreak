@@ -1,6 +1,6 @@
-// L0 基线：把宿主 settings 调到「不弹权限确认」的档位，合并写、可回滚、可校验
+// L0 baseline: tune the host settings to the "no permission prompts" profile, merged writes, rollback-safe, verifiable
 //
-// 只改 userSettings 里几个已知键，其余原样保留。写入前必备份。
+// Only a few known keys in userSettings are changed; everything else is preserved as-is. Always back up before writing.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, copyAtomic, readJson } from '../util/fs.mjs'

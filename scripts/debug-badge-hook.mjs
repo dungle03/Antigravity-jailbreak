@@ -1,4 +1,4 @@
-// 临时插桩：往 main.js 追加一段把事件写到 TEMP 的调试代码，用来定位钩子到底有没有跑
+// Temporary instrumentation: append debug code to main.js that writes events to TEMP, to find out whether the hook runs at all
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { openAsar } from '../src/host/asar/read.mjs'

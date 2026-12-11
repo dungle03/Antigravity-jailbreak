@@ -1,4 +1,4 @@
-// v3.1.1 补丁的回归锁：原件库跨目录可找回（换 kit 目录卸载也能还原）
+// Regression lock for the v3.1.1 patch: the originals store can be found across directories (uninstall still restores after switching kit directories)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { saveOriginal, originalKeyFor, getOriginal, listOriginals, globalBackupDir, restoreOriginal } from '../src/state/backups.mjs'
 
-// 用隔离目录，避免测试把垃圾原件写进真实的全局库（%LOCALAPPDATA%\\agarmor\\host-backups）
+// Use an isolated directory so tests don't write junk originals into the real global store (%LOCALAPPDATA%\\agarmor\\host-backups)
 const TEST_STORE = mkdtempSync(join(tmpdir(), 'agarmor-store-'))
 process.env.AGARMOR_BACKUP_DIR = TEST_STORE
 
@@ -17,38 +17,38 @@ const mkCfg = () => {
   return { root, backupDir }
 }
 
-test('原件库：默认指向用户级目录（测试里被 AGARMOR_BACKUP_DIR 隔离）', () => {
-  // 测试进程已被隔离到临时目录，这里验证的是"被覆盖生效"这一层契约
-  assert.ok(process.env.AGARMOR_BACKUP_DIR, '测试应设置 AGARMOR_BACKUP_DIR 做隔离')
+test('originals store: defaults to the user-level directory (isolated by AGARMOR_BACKUP_DIR in tests)', () => {
+  // The test process is already isolated to a temp directory; this verifies the "override takes effect" contract
+  assert.ok(process.env.AGARMOR_BACKUP_DIR, 'the test should set AGARMOR_BACKUP_DIR for isolation')
   assert.equal(globalBackupDir(), process.env.AGARMOR_BACKUP_DIR)
 })
 
-test('原件库：A 目录存的原件，B 目录（另一个 cfg）也能找到并还原', () => {
+test('originals store: an original saved under directory A is found and restored from directory B (another cfg)', () => {
   const cfgA = mkCfg()
   const cfgB = mkCfg()
-  // 真实场景：exe 路径是同一个（Program Files 下），只有 kit / state 目录不同
+  // Real-world case: the exe path is identical (under Program Files); only the kit / state directories differ
   const hostDir = mkdtempSync(join(tmpdir(), 'agarmor-host-'))
   const exe = join(hostDir, 'language_server.exe')
   const orig = Buffer.from('ORIGINAL-BINARY-CONTENT-' + Date.now())
   writeFileSync(exe, orig)
 
-  // A 目录安装时存下原件
+  // Save the original during install under directory A
   saveOriginal(cfgA, exe, orig, { why: 'test' })
 
-  // B 目录（全新 kit）应当能凭同一路径找回原件
+  // Directory B (a fresh kit) should find the original by the same path
   const key = originalKeyFor(cfgB, exe)
-  assert.ok(key, 'B 目录应当能看到 A 目录存的原件（按 file 路径匹配）')
+  assert.ok(key, 'directory B should see the original saved by directory A (matched by file path)')
   const got = getOriginal(cfgB, key)
   assert.equal(got.buf.toString(), orig.toString())
 
-  // 模拟 B 目录卸载：把已装甲的 exe 还原回原件
+  // Simulate uninstall from directory B: restore the armored exe back to the original
   writeFileSync(exe, 'ARMORED-CONTENT')
   const r = restoreOriginal(cfgB, exe)
-  assert.ok(r, 'B 目录应当能执行还原')
-  assert.equal(readFileSync(exe).toString(), orig.toString(), 'exe 应当已回原件')
+  assert.ok(r, 'directory B should be able to restore')
+  assert.equal(readFileSync(exe).toString(), orig.toString(), 'the exe should be back to the original')
 })
 
-test('原件库：listOriginals 跨库去重，不重复计数', () => {
+test('originals store: listOriginals dedupes across stores and does not double count', () => {
   const cfg = mkCfg()
   const f = join(cfg.root, 'x.exe')
   const buf = Buffer.from('DEDUPE-' + Date.now())
@@ -56,6 +56,6 @@ test('原件库：listOriginals 跨库去重，不重复计数', () => {
   saveOriginal(cfg, f, buf)
   const list = listOriginals(cfg)
   const keys = list.map((m) => m.key)
-  assert.equal(new Set(keys).size, keys.length, '不应有重复 key')
+  assert.equal(new Set(keys).size, keys.length, 'there should be no duplicate keys')
   assert.ok(keys.length >= 1)
 })

@@ -1,4 +1,4 @@
-// 看窗口正中到底被谁盖着（打印每层的背景色与尺寸）
+// See what is actually covering the center of the window (print each layer's background color and size)
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)

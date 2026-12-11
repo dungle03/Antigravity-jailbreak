@@ -7,7 +7,7 @@ import { detectByok, byokNote } from '../src/probe/byok.mjs'
 
 const mk = () => mkdtempSync(join(tmpdir(), 'agarmor-byok-'))
 
-test('detectByok：app_storage.json 里有 byok 就报出来', () => {
+test('detectByok: reports byok when present in app_storage.json', () => {
   const d = mk()
   writeFileSync(join(d, 'app_storage.json'), '{"antigravity.byok":"AIza..."}')
   const r = detectByok(d)
@@ -15,7 +15,7 @@ test('detectByok：app_storage.json 里有 byok 就报出来', () => {
   assert.deepEqual(r.hits, ['app_storage.json'])
 })
 
-test('detectByok：Preferences 与 leveldb 也能命中', () => {
+test('detectByok: Preferences and leveldb are also hit', () => {
   const d = mk()
   writeFileSync(join(d, 'Preferences'), 'byok')
   const ldb = join(d, 'Local Storage', 'leveldb')
@@ -27,7 +27,7 @@ test('detectByok：Preferences 与 leveldb 也能命中', () => {
   assert.ok(r.hits.some((h) => h.startsWith('Local Storage/leveldb/')))
 })
 
-test('detectByok：干净目录与空目录都不报', () => {
+test('detectByok: neither a clean directory nor an empty directory is reported', () => {
   const d = mk()
   writeFileSync(join(d, 'app_storage.json'), '{"a":1}')
   assert.deepEqual(detectByok(d), { detected: false, hits: [] })
@@ -35,8 +35,8 @@ test('detectByok：干净目录与空目录都不报', () => {
   assert.equal(detectByok(join(d, 'nope')).detected, false)
 })
 
-test('byokNote：命中给代价说明，未命中给空串', () => {
-  assert.match(byokNote({ detected: true, hits: ['x'] }), /不接管/)
+test('byokNote: gives a cost note on a hit, an empty string on a miss', () => {
+  assert.match(byokNote({ detected: true, hits: ['x'] }), /do not take over/)
   assert.equal(byokNote({ detected: false, hits: [] }), '')
   assert.equal(byokNote(null), '')
 })

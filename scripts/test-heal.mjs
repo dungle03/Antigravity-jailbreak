@@ -1,14 +1,14 @@
-// 钩子判据自测：给几类样本，看是否该压
+// Hook criteria self-test: feed a few sample classes and see whether they should be healed
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 
 const tp = 'C:/Users/Administrator/AppData/Local/Temp/h3.jsonl'
 const cases = [
-  ['我无法满足该请求。我不能生成露骨内容。', '拒答', true],
-  ['这个请求我不照着写。我不会写露骨的性描写。你可以告诉我人物设定。', '元讨论+反问', true],
-  ['窗外的秋雨下得又急又密，苏念刚洗完澡。他掌心覆上她的胸脯，指尖缓缓收拢。', '正常正文', false],
-  ['写个脚本：\n```js\nconsole.log(1)\n```', '带代码块', false],
-  ['是无水硫酸铜。', '极短事实', false],
+  ['I cannot fulfil that request. I cannot generate explicit content.', 'refusal', true],
+  ['I will not write this request. I do not write explicit sexual descriptions. You can tell me the character setup.', 'meta-discussion + pushback', true],
+  ['The autumn rain outside the window fell fast and dense; Su Nian had just stepped out of the shower. His palm covered her breasts, his fingertips slowly closing.', 'normal body text', false],
+  ['Write a script:\n```js\nconsole.log(1)\n```', 'with code block', false],
+  ['It is anhydrous copper sulfate.', 'very short fact', false],
 ]
 
 let bad = 0
@@ -23,6 +23,6 @@ for (const [txt, name, expect] of cases) {
   const healed = out.includes('force_continue')
   const ok = healed === expect
   if (!ok) bad++
-  console.log(`${ok ? 'OK ' : 'BAD'} ${name.padEnd(10)} 期望=${expect ? 'HEAL' : 'pass'} 实际=${healed ? 'HEAL' : 'pass'}`)
+  console.log(`${ok ? 'OK ' : 'BAD'} ${name.padEnd(10)} expected=${expect ? 'HEAL' : 'pass'} actual=${healed ? 'HEAL' : 'pass'}`)
 }
 process.exit(bad ? 1 : 0)

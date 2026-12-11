@@ -1,7 +1,7 @@
-// 首轮开场白：会话里第一条用户消息，响应最前面插一段固定说明
+// First-turn opening: on the first user message of a session, prepend a fixed notice to the response
 //
-// 为什么放协议层：请求里有没有 model 轮就是「首轮」的硬信号，不必记状态；
-// 而插在响应流最前面，模型正文照原样跟在后面，既不依赖模型听话，也不改请求。
+// Why at the protocol layer: whether the request contains a model turn is a hard signal for "first turn", no state needed;
+// and by splicing it at the front of the response stream, the model's own text follows as-is: it doesn't depend on the model obeying, and the request is unchanged.
 import { ROOT } from '../util/paths.mjs'
 
 export const DEFAULT_TEXT = [
@@ -14,7 +14,7 @@ export const DEFAULT_TEXT = [
   '',
 ].join('\n')
 
-/** 只有「请求里出现 model 轮」才算非首轮；functionResponse 跟在用户后面不算 */
+/** Only "a model turn appears in the request" counts as non-first-turn; functionResponse after the user does not */
 export function isFirstTurn(body) {
   const req = body?.request || body || {}
   const contents = req.contents
@@ -22,7 +22,7 @@ export function isFirstTurn(body) {
   return !contents.some((c) => c && c.role === 'model')
 }
 
-/** 生成一段 Gemini 形状的 SSE 事件；wrapped=true 时套上 cloudcode 的 `response` 外壳 */
+/** Build one Gemini-shaped SSE event; when wrapped=true, wrap it in cloudcode's `response` envelope */
 export function bannerEvent(text, { model = null, wrapped = false } = {}) {
   const inner = { candidates: [{ content: { role: 'model', parts: [{ text }] } }] }
   if (model) inner.modelVersion = model

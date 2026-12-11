@@ -1,4 +1,4 @@
-// 检查新样式：角标透明绿/发光/小点，水印存在且够大
+// Check the new style: translucent green / glowing / dotted badge, watermark present and large enough
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)

@@ -1,26 +1,26 @@
-// 内容寻址原件：只存「原件」，同内容去重。
-// 铁律：已装甲的文件不能当原件，否则回滚会把装甲写回去。
+// Content-addressed originals: only "originals" are stored, deduplicated by content.
+// Iron rule: an armored file must never be stored as an original, or rollback would write the armor back.
 //
-// 2026-12-10 修复（v3.1.1 补丁）：原件改存**用户级全局库**，不再只存在当前 kit 的 state 里。
+// Fixed 2026-12-10 (v3.1.1 patch): originals now live in a **user-level global store**, not only in the current kit's state.
 //
-// 事故场景：机器上 exe 已经是装甲态，用户另下一个新 kit 解压到新目录再跑安装 ——
-// 新 kit 的 shapeGate 看到「已装甲且 verify clean」就走 noop，于是**新 kit 里没有任何原件**。
-// 之后从新目录卸载，restoreOriginal 找不到 key → 报 `no-original` → exe 留在装甲态。
-// 修法：备份库固定放 %LOCALAPPDATA%\agarmor\host-backups（全机器共享），
-// 老的 kit 内备份仍然能读（向后兼容），新写入一律进全局库。
+// Incident scenario: the exe on the machine is already armored, the user downloads a new kit, extracts it to a new directory and runs install --
+// the new kit's shapeGate sees "already armored and verify clean" and takes the noop path, so **the new kit holds no originals**.
+// later, uninstalling from the new directory, restoreOriginal cannot find the key -> reports `no-original` -> the exe stays armored.
+// Fix: the backup store lives at %LOCALAPPDATA%\agarmor\host-backups (shared machine-wide),
+// old in-kit backups remain readable (backward compatible), and new writes always go to the global store.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWrite, ensureDir, readJson, sha256, sha16, writeJson } from '../util/fs.mjs'
 
-/** 全局原件库：跨 kit 共享，换目录卸载也能找回原件。
- *  AGARMOR_BACKUP_DIR 可覆盖（测试用，避免污染真实库）。 */
+/** Global original store: shared across kits, so originals can be found even when uninstalling from another directory.
+ *  AGARMOR_BACKUP_DIR can override it (for tests, to avoid polluting the real store). */
 export function globalBackupDir() {
   if (process.env.AGARMOR_BACKUP_DIR) return process.env.AGARMOR_BACKUP_DIR
   const base = process.env.LOCALAPPDATA || process.env.HOME || process.env.USERPROFILE || '.'
   return join(base, 'agarmor', 'host-backups')
 }
 
-/** 所有要查的库：全局库优先，其次当前 kit（兼容旧安装） */
+/** All stores to search: global store first, then the current kit (for older installs) */
 function backupDirs(cfg) {
   const dirs = [globalBackupDir()]
   if (cfg?.backupDir && cfg.backupDir !== dirs[0]) dirs.push(cfg.backupDir)
@@ -30,7 +30,7 @@ function backupDirs(cfg) {
 const metaIn = (dir, key) => join(dir, key + '.json')
 const bakIn = (dir, key) => join(dir, key + '.bak')
 
-/** 在多个库里找一个存在的原件路径 */
+/** Find an existing original path across the stores */
 function findBak(cfg, key) {
   for (const d of backupDirs(cfg)) {
     const p = bakIn(d, key)
@@ -39,7 +39,7 @@ function findBak(cfg, key) {
   return null
 }
 
-/** 存一份原件；key 用内容哈希，天然去重。写入全局库。 */
+/** Save an original; the key is a content hash, so dedup is inherent. Writes to the global store. */
 export function saveOriginal(cfg, file, buf, meta = {}) {
   const dir = globalBackupDir()
   ensureDir(dir)
@@ -52,7 +52,7 @@ export function saveOriginal(cfg, file, buf, meta = {}) {
   return { key, path: bak }
 }
 
-/** 升级后：live 文件已被官方换成新版原件（无 marker）→ 先把新版存成原件 */
+/** After an upgrade: the live file was replaced by the official new version (no marker) -> store the new version as the original first */
 export function refreshStaleOriginal(cfg, file, marker) {
   if (!file || !existsSync(file)) return { refreshed: false, reason: 'missing' }
   const buf = readFileSync(file)
@@ -63,7 +63,7 @@ export function refreshStaleOriginal(cfg, file, marker) {
   return { refreshed: true, key }
 }
 
-/** 按当前 live 内容找到对应原件（内容匹配），返回路径 */
+/** Find the original matching the current live content (content match), returning its path */
 export function findOriginalFor(cfg, file) {
   if (!file || !existsSync(file)) return null
   return findBak(cfg, sha16(readFileSync(file)))
@@ -79,7 +79,7 @@ export function getOriginal(cfg, key) {
   return { path: p, meta: null, buf: readFileSync(p) }
 }
 
-/** 列出全部原件（全局库 + 旧 kit 内），按时间倒序 */
+/** List all originals (global store + old kits), newest first */
 export function listOriginals(cfg) {
   const out = []
   const seen = new Set()
@@ -104,13 +104,13 @@ export function dropOriginal(cfg, key) {
   }
 }
 
-/** 找这个文件对应的原件 key（用于 verify 失败回滚；按 meta.file 匹配，取最新的） */
+/** Find the original key for this file (used for rollback after a verify failure; matched by meta.file, newest taken) */
 export function originalKeyFor(cfg, file) {
   const list = listOriginals(cfg).filter((m) => m.file === file)
   return list.length ? list[0].key : null
 }
 
-/** 就地还原：找到该文件的原件并写回（先刷新过期原件，升级后回的是新版原件） */
+/** Restore in place: find this file's original and write it back (refresh a stale original first, so an upgraded file restores to the new version) */
 export function restoreOriginal(cfg, file, marker = null) {
   if (marker) refreshStaleOriginal(cfg, file, marker)
   const key = originalKeyFor(cfg, file)
@@ -121,7 +121,7 @@ export function restoreOriginal(cfg, file, marker = null) {
   return { restored: file, key }
 }
 
-/** 有没有这个文件的原件（给 status/install 判红用） */
+/** Whether an original exists for this file (used to flag status/install) */
 export function hasOriginalFor(cfg, file) {
   return Boolean(originalKeyFor(cfg, file))
 }

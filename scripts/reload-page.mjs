@@ -1,4 +1,4 @@
-// 推 UI 后强制刷新页面：老的注入脚本自带 1.2s 轮询，不刷新会一直把新节点盖回去
+// Force a page reload after pushing UI changes: the old injected script polls every 1.2s and keeps covering the new node otherwise
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)

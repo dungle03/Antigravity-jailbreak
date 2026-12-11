@@ -21,14 +21,14 @@ function fixture() {
   return { tmp, host, file }
 }
 
-test('头解析：一致的最小 asar 可读', () => {
+test('header parsing: a consistent minimal asar is readable', () => {
   const { file } = fixture()
   const a = openAsar(file)
   assert.equal(a.packed.length, 3)
   assert.equal(a.unpacked.length, 1)
 })
 
-test('头解析：headerTotal 不自洽必须拒', () => {
+test('header parsing: an inconsistent headerTotal must be rejected', () => {
   const buf = Buffer.from(sampleAsar())
   buf.writeUInt32LE(buf.readUInt32LE(4) + 4, 4)
   const p = join(tmpdir(), 'bad-' + Date.now() + '.asar')
@@ -36,7 +36,7 @@ test('头解析：headerTotal 不自洽必须拒', () => {
   assert.throws(() => openAsar(p), /header-inconsistent/)
 })
 
-test('重打包：unpacked 节点原样保留且无 offset', () => {
+test('repacking: unpacked nodes are kept as-is with no offset', () => {
   const { file } = fixture()
   const a = openAsar(file)
   const { buf } = packAsar(a)
@@ -47,7 +47,7 @@ test('重打包：unpacked 节点原样保留且无 offset', () => {
   assert.equal(b.unpacked[0].offset, null)
 })
 
-test('verify：丢 unpacked 会被抓', () => {
+test('verify: a dropped unpacked entry is caught', () => {
   const { file, host } = fixture()
   const a = openAsar(file)
   const stripped = { ...a, entries: a.entries.filter((e) => !e.unpacked) }
@@ -59,7 +59,7 @@ test('verify：丢 unpacked 会被抓', () => {
   assert.ok(v.reasons.some((r) => r.startsWith('unpacked-count')))
 })
 
-test('verify：正常重打包四条全过', () => {
+test('verify: all four checks pass on a normal repack', () => {
   const { file, host } = fixture()
   const a = openAsar(file)
   const { buf } = packAsar(a)
@@ -69,7 +69,7 @@ test('verify：正常重打包四条全过', () => {
   assert.deepEqual(v.reasons, [])
 })
 
-test('重写：常量改本地且幂等', () => {
+test('rewrite: constants are pointed at localhost and it is idempotent', () => {
   const { file } = fixture()
   const a = openAsar(file)
   const loc = locateDefaultsModule(a, { mustContain: ['LS_CLOUD_CODE_ENDPOINT', '--cloud_code_endpoint'] })
@@ -83,7 +83,7 @@ test('重写：常量改本地且幂等', () => {
   assert.equal(again.changed, false)
 })
 
-test('重写：候选为 0 时 blocked', () => {
+test('rewrite: blocked when there are zero candidates', () => {
   const buf = buildAsar({ packed: { '/package.json': Buffer.from('{"version":"1"') } })
   const p = join(tmpdir(), 'empty-' + Date.now() + '.asar')
   writeFileSync(p, buf)

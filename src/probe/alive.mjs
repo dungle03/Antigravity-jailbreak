@@ -1,4 +1,4 @@
-// 探活：落盘 exe/asar 之后必须能证明宿主还活着、且 LS 连的是 divert
+// Liveness: after writing the exe/asar to disk, we must prove the host is still alive and that LS is talking to the divert
 import { execFileSync } from 'node:child_process'
 import { IS_MAC, shortName } from '../util/platform.mjs'
 
@@ -30,7 +30,7 @@ export function listening(port) {
   } catch (e) { return { listening: false, error: e.message } }
 }
 
-/** 一条最小请求：能拿到 200 或 401（鉴权错）都说明通道在 */
+/** One minimal request: a 200 or a 401 (auth error) both prove the channel is up */
 export async function probeHttp(url, { timeoutMs = 8000 } = {}) {
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)

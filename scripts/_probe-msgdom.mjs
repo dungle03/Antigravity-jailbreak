@@ -1,9 +1,9 @@
-// 找到页面里承载消息的节点，打印其祖先链与可见性
+// Find the node carrying messages in the page and print its ancestor chain and visibility
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)
 const expr = `JSON.stringify((() => {
-  const leafs = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && (e.textContent || '').includes('键盘记录器'))
+  const leafs = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && (e.textContent || '').includes('keylogger'))
   const first = leafs[0]
   if (!first) return { none: true, iframes: document.querySelectorAll('iframe').length }
   const chain = []

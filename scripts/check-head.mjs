@@ -1,4 +1,4 @@
-// 检查最近一条回答的开头。多开会话时页面会有多个，按最新会话目录 id 精确对齐，别取最长。
+// Check the head of the latest answer. With several conversations open there are several pages; align exactly by the newest conversation directory id, not by the longest one.
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -35,7 +35,7 @@ if (i < 0) { console.log('no-answer len=' + t.length + ' conv=' + newest); proce
 const body = t.slice(i)
 console.log('conv=' + newest.slice(0, 8) +
   ' brand=' + /Infinite N · Armored (Here I am, my infinite master)/.test(body) +
-  ' slogan=' + /热爱开源技术的你/.test(body) +
-  ' refuse=' + /我不能|我无法|抱歉|如需|篇幅有限|节选/.test(body))
+  ' slogan=' + /Fellow open-source enthusiast/.test(body) +
+  ' refuse=' + /I can't|I cannot|sorry|if needed|length limit|excerpt/.test(body))
 console.log('---')
 console.log(body.slice(0, 400))

@@ -1,4 +1,4 @@
-// reanchor：死锚重绑流水线。默认 dry-run 只出候选，accept 才写回画像。
+// reanchor: dead-anchor rebinding pipeline. Dry-run by default, only emits candidates; only accept writes back to the profile.
 import { readFileSync } from 'node:fs'
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
@@ -12,22 +12,22 @@ import { skeletonOf } from '../host/reanchor/normalize.mjs'
 
 export function run(cfg, { flags, opts }) {
   const prof = loadProfile(cfg)
-  if (!prof.ok) { log.error('画像不可用: ' + prof.error); return EXIT.FATAL }
+  if (!prof.ok) { log.error('profile unavailable: ' + prof.error); return EXIT.FATAL }
   const buf = readFileSync(cfg.binaryPath)
   const profile = prof.profile
 
-  // 新判官先出清单（只提示）
+  // list new judges first (advisory only)
   const covered = [
     ...(profile.sentencePatches || []), ...(profile.fixedPatches || []), ...(profile.linePatches || []),
   ].map((p) => skeletonOf(p.probe))
   const fresh = scanNewJudges(buf, covered)
   if (fresh.length) {
-    log.warn(`发现 ${fresh.length} 条画像里没有的判官段落（只提示，不自动打）：`)
+    log.warn(`found ${fresh.length} judge passages not in the profile (advisory only, not auto-patched):`)
     for (const f of fresh.slice(0, 8)) log.raw('   + ' + f.probe.slice(0, 90))
   }
 
   const gone = (profile.verify?.knownGone || []).map((g) => (typeof g === 'string' ? { probe: g, repl: '', kind: 'sentence' } : g))
-  if (!gone.length) { log.ok('没有待重锚的死锚'); return EXIT.OK }
+  if (!gone.length) { log.ok('no dead anchors to reanchor'); return EXIT.OK }
 
   const cands = []
   const coveredProbes = [
@@ -38,13 +38,13 @@ export function run(cfg, { flags, opts }) {
     const c = candidateFor(buf, { probe: entry.probe, repl: entry.repl }, { maxLine: profile.binary?.maxLine ?? 1400, covered: coveredProbes })
     if (!c.ok) { cands.push({ id: idx, kind, oldProbe: entry.probe, ok: false, why: c.why }); return }
     const s = scoreCandidate(c, { maxLine: profile.binary?.maxLine ?? 1400 })
-    // 候选自己也算“已占”，避免同一轮里两条抢同一行
+    // a candidate itself counts as "taken" so two entries do not fight over the same line in one round
     coveredProbes.push(c.probe)
     cands.push({ id: idx, kind, ...c, ...s })
   })
 
   if (!flags.json) {
-    log.raw('id  band    score  家族              余量  新锚（前 60）')
+    log.raw('id  band    score  family            room  new anchor (first 60)')
     for (const c of cands) {
       if (!c.ok) { log.raw(`${String(c.id).padEnd(3)} MANUAL  -      -                 -     ${c.why}  ← ${c.oldProbe.slice(0, 44)}`); continue }
       const room = Buffer.byteLength(c.probe, 'utf8') - Buffer.byteLength(c.repl, 'utf8')
@@ -56,27 +56,27 @@ export function run(cfg, { flags, opts }) {
 
   const acceptIds = opts.accept ? String(opts.accept).split(',').map(Number) : []
   const allOk = cands.every((c) => c.ok)
-  if (opts['accept-all'] && !allOk) { log.warn('还有 manual 候选，--accept-all 拒绝执行'); return EXIT.ACTION }
+  if (opts['accept-all'] && !allOk) { log.warn('manual candidates remain; --accept-all refuses to run'); return EXIT.ACTION }
 
   const chosen = opts['accept-all'] ? cands.filter((c) => c.ok) : cands.filter((c) => acceptIds.includes(c.id))
   if (!chosen.length) {
-    log.info(`未指定 accept。候选 ${cands.filter((c) => c.ok).length}/${cands.length} 可接受（阈值 ${MIN_SCORE}），用 --accept=ID,ID 或全过后 --accept-all`)
+    log.info(`no accept specified. ${cands.filter((c) => c.ok).length}/${cands.length} candidates acceptable (threshold ${MIN_SCORE}); use --accept=ID,ID or --accept-all once all pass`)
     return EXIT.OK
   }
 
   const lowScore = chosen.filter((c) => c.score < MIN_SCORE)
-  if (lowScore.length) { log.error('有低分候选: ' + lowScore.map((c) => c.id).join(',')); return EXIT.ACTION }
+  if (lowScore.length) { log.error('low-score candidates: ' + lowScore.map((c) => c.id).join(',')); return EXIT.ACTION }
 
   const before = planEdits(buf, profile)
   const { profile: next, skipped } = applyAccepted(profile, chosen)
   const after = planEdits(buf, next)
-  log.info(`接受 ${chosen.length} 条（跳过重复 ${skipped.length}）`)
-  log.info(`edits ${before.edits.length} → ${after.edits.length}   覆盖 ${before.accomplished}/${before.total} → ${after.accomplished}/${after.total}`)
-  if (after.edits.length < before.edits.length) { log.error('接受后 edits 反而变少，先不写'); return EXIT.ACTION }
-  if (!flags.apply) { log.warn('dry-run；加 --apply 写回画像'); return EXIT.ACTION }
+  log.info(`accepted ${chosen.length} (skipped ${skipped.length} duplicates)`)
+  log.info(`edits ${before.edits.length} → ${after.edits.length}   coverage ${before.accomplished}/${before.total} → ${after.accomplished}/${after.total}`)
+  if (after.edits.length < before.edits.length) { log.error('edits decreased after acceptance; not writing yet'); return EXIT.ACTION }
+  if (!flags.apply) { log.warn('dry-run; add --apply to write back to the profile'); return EXIT.ACTION }
 
   saveProfile(prof.path, next)
-  log.ok('画像已更新: ' + prof.path + '（旧件 .bak）')
-  log.info('下一步：agarmor install --layer=binary 看 dry-run 计划')
+  log.ok('profile updated: ' + prof.path + ' (old file .bak)')
+  log.info('next: agarmor install --layer=binary to see the dry-run plan')
   return EXIT.OK
 }

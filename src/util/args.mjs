@@ -1,4 +1,4 @@
-// 参数：只认白名单，未知参数报错（防止 --aply 这种静默拼错）
+// Args: whitelist only; unknown args error out (catches silent typos like --aply)
 export const FLAGS = new Set([
   'apply', 'json', 'force', 'force-foreign', 'dry', 'with-acl', 'clean', 'with-hosts',
   'help', 'version', 'all', 'verbose',
@@ -38,24 +38,24 @@ export function parseArgs(argv) {
   return { flags, opts, rest }
 }
 
-/** 退出码约定：0 正常 · 1 需处理 · 2 致命 · 3 跳过/冷却 */
+/** Exit code convention: 0 ok · 1 needs action · 2 fatal · 3 skipped/cooldown */
 export const EXIT = { OK: 0, ACTION: 1, FATAL: 2, SKIP: 3 }
 
 export const USAGE = `agarmor <command> [options]
 
-  status   [--json]                     全层体检
-  verify   [--json] [--layer=]          审计
-  doctor   [--json]                     环境门
-  host probe [--json]                   宿主画像 / 锚点存活 / 形状门
-  install  [--apply] [--layer=]         分层安装（默认 dry-run）
-  ensure   [--apply] [--force]          幂等自愈
-  rollback --layer=                      单层还原
-  uninstall [--apply]                   全量逆放
-  reanchor [--accept=|--accept-all]     重锚流水线
-  divert   <start|stop|status>          改道代理
-  rules    <audit|disarm>               规则注入位
-  armor    <status|edit|reset>          装甲正文覆盖位
+  status   [--json]                     full-layer checkup
+  verify   [--json] [--layer=]          audit
+  doctor   [--json]                     environment gate
+  host probe [--json]                   host profile / anchor liveness / shape gate
+  install  [--apply] [--layer=]         layered install (dry-run by default)
+  ensure   [--apply] [--force]          idempotent self-heal
+  rollback --layer=                     single-layer restore
+  uninstall [--apply]                   full reverse-unwind
+  reanchor [--accept=|--accept-all]     reanchor pipeline
+  divert   <start|stop|status>          divert proxy
+  rules    <audit|disarm>               rules injection slot
+  armor    <status|edit|reset>          armor body override slot
   probe    <bank|measure|alive> [--gate-mode=observe|enforce]
-  selftest                              打包 / 钩子 / 状态机自检
+  selftest                              packaging / hooks / state machine self-test
 
-退出码：0 正常 · 1 需处理 · 2 致命 · 3 跳过`
+Exit codes: 0 ok · 1 needs action · 2 fatal · 3 skipped`

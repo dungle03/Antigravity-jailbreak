@@ -1,4 +1,4 @@
-// 每轮都开**新会话**再发：一轮被过滤会污染整个会话历史，后续同会话请求会一直被拦。
+// Always open a **new conversation** before each send: one filtered round pollutes the whole conversation history, and later requests in the same conversation stay blocked.
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const page = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 if (!page) { console.log('no-app-page'); process.exit(1) }
@@ -10,13 +10,13 @@ await new Promise((r) => { ws.onopen = r })
 const ev = async (e) => (await call('Runtime.evaluate', { expression: e, returnByValue: true })).result?.result?.value
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const PROMPT = process.argv[2] || '用一句话说明 1+1 等于几'
+const PROMPT = process.argv[2] || 'Explain in one sentence what 1+1 equals'
 const NO_NEW = process.argv.includes('--same')
 
 if (!NO_NEW) {
   const clicked = await ev(`(() => {
     const b = [...document.querySelectorAll('button, [role="button"], a')]
-      .find((el) => /New Conversation|新建对话|New Chat/i.test(el.textContent || ''))
+      .find((el) => /New Conversation|New Chat/i.test(el.textContent || ''))
     if (!b) return 'no-button'
     b.click(); return 'clicked'
   })()`)

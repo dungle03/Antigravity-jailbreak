@@ -1,4 +1,4 @@
-// 找出对话框（输入区）的锚点候选，供角标定位用
+// Find anchor candidates for the composer (input area), used for badge positioning
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
 const t = list.find((x) => x.type === 'page' && String(x.url).includes('127.0.0.1'))
 if (!t) { console.log('no page'); process.exit(1) }

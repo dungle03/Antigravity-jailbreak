@@ -13,7 +13,7 @@ const asarWith = (main) => {
   return openAsar(p)
 }
 
-test('角标：注入后带标记且只注入一次', () => {
+test('badge: injection carries the marker and happens only once', () => {
   const r1 = injectBadge(asarWith('console.log("main")\n'))
   assert.equal(r1.changed, true)
   const text = r1.override.toString('utf8')
@@ -23,7 +23,7 @@ test('角标：注入后带标记且只注入一次', () => {
   assert.equal(injectBadge(asarWith(text)).changed, false)
 })
 
-test('角标：缺 main.js 时明确失败', () => {
+test('badge: fails explicitly when main.js is missing', () => {
   const p = join(tmpdir(), 'badge2-' + Date.now() + '.asar')
   writeFileSync(p, buildAsar({ packed: { '/x.js': Buffer.from('1') } }))
   const r = injectBadge(openAsar(p))
@@ -31,7 +31,7 @@ test('角标：缺 main.js 时明确失败', () => {
   assert.equal(r.why, 'main-missing')
 })
 
-test('角标样式：白底 + 绿字，单一色调，不用荧光', () => {
+test('badge style: white background + green text, single tone, no neon', () => {
   const js = badgeJs('')
   assert.match(js, /background:#ffffff/)
   assert.match(js, /color:#12b76a/)
@@ -39,12 +39,12 @@ test('角标样式：白底 + 绿字，单一色调，不用荧光', () => {
   assert.doesNotMatch(js, /#39FF14/)
 })
 
-test('角标点击：跳 O站 论坛', () => {
+test('badge click: opens the O Station forum', () => {
   const js = badgeJs('')
   assert.match(js, /window\.open\("https:\/\/openorigin\.link\/"/)
 })
 
-test('默认关闭背景水印：只留角标，不打透明底色、不插水印图', () => {
+test('background watermark off by default: badge only, no transparent backdrop, no watermark image', () => {
   const js = badgeJs('data:image/webp;base64,AAAA')
   assert.match(js, /const WM = false/)
   assert.doesNotMatch(js, /background:transparent!important/)
@@ -52,23 +52,23 @@ test('默认关闭背景水印：只留角标，不打透明底色、不插水�
   assert.match(BADGE_JS, /const WM = false/)
 })
 
-test('背景水印（显式开启时）：用 logo 图、整窗居中、不吃点击、按原尺寸渲染', () => {
+test('background watermark (when explicitly enabled): uses the logo image, centered in the window, click-through, rendered at native size', () => {
   const js = badgeJs('data:image/webp;base64,AAAA', { watermark: true })
   assert.match(js, /const WM = true/)
   assert.match(js, /agarmor-watermark/)
   assert.match(js, /img\.src = LOGO/)
   assert.match(js, /pointer-events:none/)
   assert.match(js, /max-width:100%/)
-  assert.doesNotMatch(js, /width:100%;height:auto;max-height:100%/, '不能拉伸，会糊')
+  assert.doesNotMatch(js, /width:100%;height:auto;max-height:100%/, 'must not stretch, it blurs')
 })
 
-test('水印图：base64 资源存在且可读', () => {
+test('watermark image: the base64 asset exists and is readable', () => {
   const src = logoSrc()
-  assert.ok(src.startsWith('data:image/webp;base64,'), '应能读到 logo base64')
-  assert.ok(src.length > 10000, 'logo 太小了，可能没打包进去')
+  assert.ok(src.startsWith('data:image/webp;base64,'), 'should be able to read the logo base64')
+  assert.ok(src.length > 10000, 'logo is too small; it may not be packaged')
 })
 
-test('兼容导出：BADGE_JS 仍是字符串', () => {
+test('compat export: BADGE_JS is still a string', () => {
   assert.equal(typeof BADGE_JS, 'string')
   assert.ok(BADGE_JS.includes('agarmor-badge'))
 })

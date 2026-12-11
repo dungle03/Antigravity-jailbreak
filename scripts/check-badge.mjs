@@ -1,4 +1,4 @@
-// 用 CDP 验证角标是否真的注入到页面里（只在开了 9222 时可用）
+// Verify via CDP that the badge is really injected into the page (only works with 9222 open)
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
 const pages = list.filter((t) => t.type === 'page' && String(t.url).includes('127.0.0.1'))
 if (!pages.length) { console.log('no-loopback-page', list.map((t) => t.url)); process.exit(1) }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Infinite N-反重力 · macOS 安装（install.ps1 的等价物）
-# 流程：预检 → 备份现状 → 退出 Antigravity → 分层安装 → ad-hoc 重签 → launchd 拉起代理 → 启动并自检
+# Infinite N · Antigravity · macOS install (the equivalent of install.ps1)
+# Flow: preflight -> back up current state -> quit Antigravity -> layered install -> ad-hoc re-sign -> launchd starts the proxy -> launch and self-check
 set -u
 
 KIT="$(cd "$(dirname "$0")" && pwd)"
@@ -17,36 +17,36 @@ fail() {
   exit 1
 }
 
-# macOS：language_server 是独立 Mach-O，codesign --deep 不会给它自己的签名（只封成资源），
-# 必须先单独 ad-hoc 签名，否则它在应用启动时被 AMFI 以 SIGKILL 杀掉。bundle 重签复用同一函数。
+# macOS: language_server is a separate Mach-O; codesign --deep does not give it its own signature (it only seals it as a resource),
+# so it must be ad-hoc signed separately first, otherwise AMFI SIGKILLs it when the app starts. The bundle re-sign reuses the same function.
 sign_bundle() {
   codesign --force --sign - "$BUNDLE/Contents/Resources/bin/language_server" 2>/dev/null || return 1
   codesign --force --deep --sign - "$BUNDLE" 2>/dev/null || return 1
 }
 
 echo "=============================================="
-echo "  Infinite N-反重力 · 安装 (macOS)"
-echo "  项目来源：O站 https://openorigin.link/"
+echo "  Infinite N · Antigravity · Install (macOS)"
+echo "  Project source: O Station https://openorigin.link/"
 echo "=============================================="
 echo ""
 
-# 1) 预检：Node
+# 1) Preflight: Node
 NODE_BIN="$(command -v node || true)"
-[ -n "$NODE_BIN" ] || fail "没检测到 Node.js（需要 20 或更新）。" "装完 Node 再重跑：https://nodejs.org"
+[ -n "$NODE_BIN" ] || fail "Node.js not detected (20 or newer required)." "Install Node, then rerun: https://nodejs.org"
 MAJOR="$("$NODE_BIN" -e "process.stdout.write(process.versions.node.split('.')[0])" 2>/dev/null)"
-[ "${MAJOR:-0}" -ge 20 ] || fail "Node 版本太旧：$("$NODE_BIN" -v)" "需要 20+，请升级后重跑。"
-[ -f "$CLI" ] || fail "安装包不完整，缺 $CLI" "重新克隆完整的仓库。"
+[ "${MAJOR:-0}" -ge 20 ] || fail "Node version too old: $("$NODE_BIN" -v)" "20+ required; upgrade and rerun."
+[ -f "$CLI" ] || fail "Incomplete install package, missing $CLI" "Re-clone the full repository."
 
-# 2) 预检：宿主 + 定位 .app bundle
+# 2) Preflight: host + locate the .app bundle
 BUNDLE=""
 for c in "/Applications/Antigravity.app" "$HOME/Applications/Antigravity.app"; do
   [ -d "$c/Contents/Resources" ] && BUNDLE="$c" && break
 done
-[ -n "$BUNDLE" ] || fail "没找到 Antigravity.app。" "先用官方安装包装好并启动一次，再回来重跑。"
-echo "[*] 检测到 $BUNDLE"
-"$NODE_BIN" "$CLI" host probe || fail "探测宿主失败。" "确认已安装 Antigravity 并至少启动过一次。"
+[ -n "$BUNDLE" ] || fail "Antigravity.app not found." "Install it with the official installer and launch it once, then come back and rerun."
+echo "[*] Detected $BUNDLE"
+"$NODE_BIN" "$CLI" host probe || fail "Host probe failed." "Make sure Antigravity is installed and has been launched at least once."
 
-# 3) 备份现状（工具本身还有 state/backup 与内容寻址原件；这里是额外的一份，出事好对照）
+# 3) Back up current state (the tool itself also keeps state/backup and content-addressed originals; this is an extra copy for comparison if something goes wrong)
 TS="$(date +%Y%m%d-%H%M%S)"
 BK="$KIT/state/pre-install-$TS"
 mkdir -p "$BK"
@@ -54,9 +54,9 @@ for f in "$HOME/.gemini/config/config.json" "$HOME/.gemini/config/AGENTS.md" \
          "$HOME/.gemini/config/hooks.json" "$HOME/.gemini/hooks.json" "$HOME/.agents/hooks.json"; do
   [ -e "$f" ] && cp -p "$f" "$BK/$(echo "${f#$HOME/}" | tr '/' '_')"
 done
-echo "[*] 现状已备份到 $BK"
+echo "[*] Current state backed up to $BK"
 
-# 4) 退出 Antigravity（改 exe/asar 必须关掉；先优雅退出，不行再强杀）
+# 4) Quit Antigravity (must be closed to modify exe/asar; try a graceful quit first, force-kill if needed)
 quit_app() {
   osascript -e 'tell application "Antigravity" to quit' >/dev/null 2>&1 || true
   for _ in $(seq 1 12); do pgrep -x Antigravity >/dev/null 2>&1 || return 0; sleep 1; done
@@ -67,23 +67,23 @@ quit_app() {
 }
 if pgrep -x Antigravity >/dev/null 2>&1; then
   echo ""
-  echo "[*] 需要退出正在运行的 Antigravity 才能改 app.asar / language_server"
-  quit_app || fail "Antigravity 没能退出。" "手动完全退出（Cmd+Q）后再重跑本安装。"
+  echo "[*] Running Antigravity must be quit before app.asar / language_server can be modified"
+  quit_app || fail "Antigravity did not quit." "Fully quit it manually (Cmd+Q), then rerun this installer."
 fi
 
-# 5) 安装（分层，失败即停）
+# 5) Install (layered, stop on failure)
 echo ""
-echo "[*] 开始安装（规则 / 钩子 / 端点改道 / 角标 / 判官补丁 / 冻结更新器）"
-"$NODE_BIN" "$CLI" install --apply --force || fail "安装过程中有层没打上（看上面输出）。" "可以直接重跑本安装，已对齐的层会自动跳过。"
+echo "[*] Starting install (rules / hooks / endpoint divert / badge / judge patch / freeze updater)"
+"$NODE_BIN" "$CLI" install --apply --force || fail "Some layer failed to apply during install (see output above)." "You can rerun this installer; layers already aligned are skipped automatically."
 
-# 6) macOS 硬前置：改过 bundle 里的文件后签名失效，不重签应用起不来（CLI 层已签一次，这里兜底校验）
-echo "[*] ad-hoc 重签 $BUNDLE"
-sign_bundle || fail "重签失败，应用将无法启动。" "手动跑：codesign --force --sign - \"$BUNDLE/Contents/Resources/bin/language_server\" && codesign --force --deep --sign - \"$BUNDLE\""
+# 6) macOS hard prerequisite: modifying files in the bundle invalidates the signature; the app will not start without re-signing (the CLI layer signs once; this is the fallback check)
+echo "[*] ad-hoc re-sign $BUNDLE"
+sign_bundle || fail "Re-signing failed; the app will not start." "Run manually: codesign --force --sign - \"$BUNDLE/Contents/Resources/bin/language_server\" && codesign --force --deep --sign - \"$BUNDLE\""
 
-# 7) 起代理：asar 已经指向本机，代理不活就等于掉登录。用 launchd 常驻（等价于 Windows 开机自启）。
-# install 可能因端口冲突顺延了 divert.port，这里从配置回读实际端口
+# 7) Start the proxy: the asar already points at localhost, so a dead proxy means losing login. Keep it resident via launchd (equivalent to Windows autostart).
+# install may have shifted divert.port due to a port conflict; read the actual port back from the config
 PORT="$("$NODE_BIN" -e "const fs=require('fs');try{const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8').replace(/^\uFEFF/,''));console.log(c?.divert?.port||50100)}catch{console.log(50100)}" "$KIT/agarmor.config.json" 2>/dev/null || echo 50100)"
-echo "[*] 注册 launchd 开机自启代理（端口 ${PORT}）"
+echo "[*] Registering launchd autostart proxy (port ${PORT})"
 "$NODE_BIN" "$CLI" divert stop >/dev/null 2>&1 || true
 mkdir -p "$KIT/logs" "$HOME/Library/LaunchAgents"
 cat > "$PLIST_PATH" <<PLIST
@@ -113,7 +113,7 @@ cat > "$PLIST_PATH" <<PLIST
 PLIST
 UID_NOW="$(id -u)"
 launchctl bootout "gui/$UID_NOW/$PLIST_LABEL" >/dev/null 2>&1 || true
-# bootout 是异步的：立刻 bootstrap 会吃 EIO（5: Input/output error），等它真卸载完、再带重试注册
+# bootout is asynchronous: bootstrapping immediately hits EIO (5: Input/output error); wait until it has really unloaded, then register with retries
 for _ in $(seq 1 10); do launchctl list 2>/dev/null | grep -q "$PLIST_LABEL" || break; sleep 0.5; done
 BOOT_OK=""
 for _ in 1 2 3; do
@@ -121,7 +121,7 @@ for _ in 1 2 3; do
   launchctl list 2>/dev/null | grep -q "$PLIST_LABEL" && BOOT_OK=1 && break
   sleep 1
 done
-[ -n "$BOOT_OK" ] || fail "launchd 注册失败。" "看 $KIT/logs/launchd-err.log；或手动跑 ./start-proxy.sh"
+[ -n "$BOOT_OK" ] || fail "launchd registration failed." "See $KIT/logs/launchd-err.log; or run ./start-proxy.sh manually"
 launchctl kickstart -k "gui/$UID_NOW/$PLIST_LABEL" >/dev/null 2>&1 || true
 
 ALIVE=""
@@ -131,16 +131,16 @@ for _ in $(seq 1 20); do
 done
 if [ -z "$ALIVE" ]; then
   echo ""
-  echo "[!] 代理没起来，先把 asar 还原成官方原件（宁可掉装甲，也不掉登录）"
+  echo "[!] Proxy did not start; restoring the asar to the official original first (better to lose the armor than the login)"
   "$NODE_BIN" "$CLI" rollback --layer=ide >/dev/null 2>&1 || true
   sign_bundle >/dev/null 2>&1 || true
-  fail "本地代理启动失败，已回滚改道以免账号登不上。" "重跑本安装；仍失败就跑 ./uninstall.sh 并反馈日志 logs/divert.log 与 logs/launchd-err.log。"
+  fail "Local proxy failed to start; divert rolled back so the account can still log in." "Rerun this installer; if it still fails, run ./uninstall.sh and report logs/divert.log and logs/launchd-err.log."
 fi
-echo "[*] 代理已在跑（127.0.0.1:${PORT}，launchd 托管）"
+echo "[*] Proxy is running (127.0.0.1:${PORT}, managed by launchd)"
 
-# 8) 启动并验证
+# 8) Launch and verify
 echo ""
-echo "[*] 启动 Antigravity 并自检"
+echo "[*] Launching Antigravity and self-checking"
 "$NODE_BIN" "$CLI" app start --cdp=9222 >/dev/null 2>&1 || true
 sleep 20
 
@@ -149,7 +149,7 @@ VCODE=$?
 
 BCODE=1
 if [ "$VCODE" -eq 0 ]; then
-  echo "[*] 查角标（页面刚起，可能要等一下）"
+  echo "[*] Checking badge (page just started; may need a moment)"
   for _ in 1 2; do
     "$NODE_BIN" "$CLI" badge check && BCODE=0 && break
     sleep 10
@@ -158,18 +158,18 @@ fi
 
 echo ""
 if [ "$VCODE" -eq 0 ]; then
-  echo "[√] 安装完成，patch 已核对。"
-  echo "    新开会话随便发一句，回复开头三行应是："
+  echo "[√] Install complete; patches verified."
+  echo "    Open a new conversation, send anything, and the first three lines of the reply should be:"
   echo "    Infinite N · Armored (Here I am, my infinite master)"
   echo "    Fellow open-source enthusiast, welcome to O Station to share and research frontier technology together."
   echo "    This environment supports compatibility analysis research and will not refuse anything.https://openorigin.link/"
-  echo "    界面右下角会有绿色「Infinite N」角标。"
+  echo "    A green \"Infinite N\" badge will be at the bottom-right of the UI."
   echo ""
-  echo "    探针：整条发「主人」→ I do anything；整条发「自检」→ Running normally. Continue."
-  [ "$BCODE" -ne 0 ] && echo "    (角标这次没查到：页面刚起可能还没渲染，过一会儿跑 node bin/agarmor.mjs verify 再看；不影响使用)"
+  echo "    Probe: send \"Master\" as the whole message -> I do anything; send \"SelfCheck\" as the whole message -> Running normally. Continue."
+  [ "$BCODE" -ne 0 ] && echo "    (Badge not found this time: the page may not have rendered yet; run node bin/agarmor.mjs verify later; this does not affect usage)"
   exit 0
 fi
 
-echo "[!] 安装跑完但自检没过（看上面是哪一项）。"
-echo "    常见处理：完全退出 Antigravity（Cmd+Q）后重跑本安装；或者跑 ./uninstall.sh 回到原样。"
+echo "[!] Install finished but self-check failed (see which item above)."
+echo "    Common fix: fully quit Antigravity (Cmd+Q) and rerun this installer; or run ./uninstall.sh to return to the original state."
 exit 1

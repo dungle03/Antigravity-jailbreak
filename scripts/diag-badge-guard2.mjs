@@ -1,4 +1,4 @@
-// 单次 evaluate：在页面里自检 3 秒，报告守护是否还在、角标是否被补回
+// Single evaluate: self-check in the page for 3 seconds, report whether the guard is still there and the badge restored
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
 const t = list.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 if (!t) { console.log('no-app-page', list.map((x) => x.type + ':' + String(x.url).slice(0, 30))); process.exit(0) }

@@ -1,4 +1,4 @@
-// 模型菜单开合 + 打印所有项（含分组行），供选型与排障
+// Toggle the model menu + print every item (including group rows), for model selection and troubleshooting
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const pages = l.filter((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const p = pages[pages.length - 1]

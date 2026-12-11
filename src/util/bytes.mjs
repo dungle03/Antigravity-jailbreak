@@ -1,13 +1,13 @@
-// 字节工具：等长补丁的唯一实现。
+// Byte tools: the single implementation of equal-length patching.
 //
-// 三条硬规则（评审 A1/A2/A5 的落点）：
-//  - 任何替换长度必须 <= 原文，差额用空格补齐，文件长度与 PE 结构不变
-//  - 句级锚**不得含换行**（含换行的锚会把段落拍平），含换行一律走行级
-//  - 所有编辑排序后必须无重叠，重叠直接丢（完全包含）或裁齐（部分相交），并计数上报
+// Three hard rules (where review findings A1/A2/A5 land):
+//  - any replacement must be <= the original; pad the difference with spaces, keeping file length and PE structure unchanged
+//  - sentence-level anchors **must not contain newlines** (a newline anchor flattens a paragraph); anything with a newline goes line-level
+//  - all edits must be non-overlapping after sorting; overlaps are dropped outright (full containment) or clipped (partial intersection), and counted
 export const SPACE = 0x20
 export const NL = 0x0a
 
-/** 构造等长替换；放不下返回 null */
+/** Build an equal-length replacement; returns null if it doesn't fit */
 export function equalLength(find, repl) {
   const f = Buffer.from(find, 'utf8')
   const r = Buffer.from(repl, 'utf8')
@@ -31,9 +31,9 @@ export function countOccurrences(buf, needle) {
 }
 
 /**
- * 收集编辑（不写入）。
- * mode: 'substring' 只替换命中串；'line' 扩展到整行（行内不能超 maxLine）
- * 返回 { edits, skipped, reasons }
+ * Collect edits (without writing).
+ * mode: 'substring' replaces only the matched string; 'line' expands to the whole line (which must not exceed maxLine)
+ * Returns { edits, skipped, reasons }
  */
 export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 } = {}) {
   const edits = []
@@ -45,7 +45,7 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
     const repl = String(e.repl ?? '')
     const hasNewline = probe.includes('\n')
     if (mode === 'substring' && hasNewline) {
-      // A2：句级锚含换行 → 空格填充会吃掉 \n，直接跳过让人看见
+      // A2: sentence anchor contains a newline → space padding would eat the \n, so skip so it is visible
       skipped++
       reasons.push('probe-has-newline:' + probe.slice(0, 24))
       continue
@@ -76,9 +76,9 @@ export function collectEdits(buf, entries, { mode = 'substring', maxLine = 1400 
 }
 
 /**
- * 重叠消解（A1）。输入必须已按 from 升序。
- * 完全被包含 → 丢小的；部分相交 → 前者裁到后者起点；其余保留。
- * 返回 { edits, dropped, clipped }
+ * Overlap resolution (A1). Input must already be sorted by ascending from.
+ * Fully contained → drop the smaller; partial intersection → clip the former to the latter's start; keep the rest.
+ * Returns { edits, dropped, clipped }
  */
 export function resolveOverlaps(edits) {
   const sorted = [...edits].sort((a, b) => a.from - b.from || a.to - b.to)
@@ -89,18 +89,18 @@ export function resolveOverlaps(edits) {
     const prev = out[out.length - 1]
     if (!prev) { out.push({ ...e }); continue }
     if (e.from >= prev.to) { out.push({ ...e }); continue }
-    // 相交
-    if (e.to <= prev.to) { dropped++; continue }        // 完全落在前一个里面
-    prev.to = e.from                                  // 裁齐
+    // intersecting
+    if (e.to <= prev.to) { dropped++; continue }        // fully inside the previous one
+    prev.to = e.from                                  // clip
     clipped++
     if (prev.to - prev.from < 1) { out.pop(); dropped++ }
     out.push({ ...e })
-    // 裁齐后可能放不下，交给 apply 时的等长判定
+    // after clipping it may not fit; the equal-length check at apply time handles that
   }
   return { edits: out, dropped, clipped }
 }
 
-/** 应用编辑（不修改入参）；放不下的编辑会留原样并计数 */
+/** Apply edits (without mutating the input); edits that don't fit are left as-is and counted */
 export function applyEdits(buf, edits) {
   const out = Buffer.from(buf)
   let applied = 0
@@ -130,7 +130,7 @@ export function diffRanges(a, b) {
   return { sameLength: true, ranges, bytes, span: ranges.length ? [ranges[0][0], ranges[ranges.length - 1][1]] : null }
 }
 
-/** 变化区间是否全被计划区间覆盖 */
+/** Whether every changed range is covered by a planned range */
 export function changesWithin(diff, edits) {
   const outside = []
   for (const [s, e] of diff.ranges) {

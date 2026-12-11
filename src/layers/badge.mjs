@@ -1,10 +1,10 @@
-// 角标 + 背景水印：往 Electron 主进程塞一段「页面每次加载后注入 UI」的代码
+// Badge + background watermark: inject into the Electron main process a snippet that "injects UI after every page load"
 //
-// 为什么不走 CDP：宿主默认不开 9222，开还要改快捷方式。主进程的
-// web-contents-created / did-finish-load 是现成钩子，不需要外部端口。
+// Why not via CDP: the host doesn't open 9222 by default, and opening it would mean changing the shortcut. The main process's
+// web-contents-created / did-finish-load are ready-made hooks, no external port needed.
 //
-// 抗丢失（踩过）：只挂一次 did-finish-load，SPA 重渲染或刷新就没了。
-// 现在四重时机 + 5 次轮询补插，且对"钩子注册前就已经开着的窗口"也补一遍。
+// Loss resistance (learned the hard way): hooking did-finish-load only once loses it on SPA re-render or refresh.
+// Now four timings + 5 polling re-injections, and it also back-fills "windows already open before the hook was registered".
 import { readEntry } from '../host/asar/read.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -25,22 +25,22 @@ export const HUB_RE = '^https:\\\\/\\\\/127\\\\.0\\\\.0\\\\.1'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const B64_PATH = join(HERE, '..', '..', 'assets', 'logo-neon-wm.b64')
 
-/** 背景水印图（base64 webp，透明底） */
+/** Background watermark image (base64 webp, transparent background) */
 export function logoSrc() {
   if (!existsSync(B64_PATH)) return ''
   return 'data:image/webp;base64,' + readFileSync(B64_PATH, 'utf8').trim()
 }
 
 /**
- * 生成注入渲染进程的脚本。
- * watermark=false 只留角标：不插水印节点，也不把应用底色打透明
- * （打透明是为了让水印透出来，水印关掉后必须一起停，否则正文会浮在窗口底色上）。
+ * Generate the script injected into the renderer process.
+ * watermark=false keeps only the badge: no watermark node is inserted, and the app background isn't made transparent
+ * (making it transparent lets the watermark show through; when the watermark is off that must stop too, otherwise the body text floats on the window background).
  */
 export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
-  // 水印相关的样式：水印本体 + 把应用底色打透明（后者是水印能透出来的前提）
+  // Watermark-related styles: the watermark itself + making the app background transparent (the latter is the prerequisite for the watermark to show through)
   const wmCss = watermark
     ? [
-      /* 背景水印：用原图 logo，整窗居中；放到内容背后（z=-1），应用自己的白底被打透明后就能透出来 */
+      /* Background watermark: original logo image, centered in the window; placed behind the content (z=-1), so it shows once the app's own white background is made transparent */
       '#agarmor-watermark{position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;',
       'pointer-events:none;z-index:-1;user-select:none;transition:none;overflow:hidden}',
       '#agarmor-watermark img{width:auto;max-width:100%;max-height:100%;height:auto;',
@@ -48,10 +48,10 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
       '#agarmor-watermark span{white-space:nowrap;font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;',
       'font-weight:900;font-style:italic;color:#3CFF2E;opacity:.7;',
       'text-shadow:0 0 22px rgba(60,255,46,.75),0 0 60px rgba(60,255,46,.45)}',
-      /* 隐藏应用自带的白底 / 面板底色，让 logo 成为背景 */
+      /* Hide the app's own white / panel background so the logo becomes the background */
       'html,body{background:transparent!important}',
       '.agy-home{background:transparent!important}',
-      /* 顺手把应用自带的那个灰色 A 标记收掉，背景只留我们的 logo */
+      /* Also tuck away the app's own gray A mark, leaving only our logo in the background */
       'svg.home-greeting-mark{display:none!important}',
     ].join('')
     : ''
@@ -61,7 +61,7 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
   const WM = ${watermark ? 'true' : 'false'}
   const LOGO = ${JSON.stringify(watermark ? logoSrcUrl : '')}
 
-  // 样式与水印放在版本守卫之前：样式升级必须能打进已有的 style 节点
+  // Styles and watermark come before the version guard: style upgrades must land in the existing style node
   const ensureStyles = () => {
     try {
       let st = document.getElementById('agarmor-badge-style')
@@ -71,7 +71,7 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
         document.documentElement.appendChild(st)
       }
       st.textContent = [
-        /* 角标：白底 + 绿字，单一色调，不用荧光 */
+        /* Badge: white background + green text, single tone, no neon */
         '#agarmor-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:999px;',
         'background:#ffffff;color:#12b76a;border:1px solid rgba(18,183,106,.55);',
         'font:700 13px/1.5 system-ui,"Segoe UI",sans-serif;letter-spacing:.6px;cursor:pointer;user-select:none;',
@@ -97,7 +97,7 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
         w.id = 'agarmor-watermark'
         document.documentElement.appendChild(w)
       }
-      // 版本不符 / 节点类型不对（上一版可能留了 span 或 img）→ 整个重建
+      // Version mismatch / wrong node type (a previous version may have left a span or img) → rebuild entirely
       const wantImg = Boolean(LOGO)
       const first = w.firstElementChild
       const ok = w.dataset.v === String(V) && first && ((wantImg && first.tagName === 'IMG') || (!wantImg && first.tagName === 'SPAN'))
@@ -125,17 +125,17 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
   const d = EXIST || document.createElement('div')
   d.id = 'agarmor-badge'
   d.innerHTML = '<span class="ag-dot"></span><span>${TEXT}</span>'
-  d.title = '项目来源 O站 ${SOURCE} · AI 技术研究开源论坛'
+  d.title = 'Project source: O Station ${SOURCE} · AI technology research open-source forum'
   Object.assign(d.style, {
     position: 'fixed', left: '0px', top: '0px', right: 'auto', bottom: 'auto', zIndex: '2147483001',
   })
   d.onclick = () => { try { window.open(${JSON.stringify(SOURCE)}, '_blank') } catch (e) {} }
-  // 挂在 documentElement 而不是 body：SPA 首屏会把 body 的子节点整片换掉
+  // Attach to documentElement rather than body: the SPA first render replaces all of body's children
   if (!d.isConnected) document.documentElement.appendChild(d)
   window.__agarmorBadgeV = V
   try { d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }) } catch (e) {}
 
-  // 找输入框：contenteditable / textarea / role=textbox，取视口下半部、靠中间、面积最大的那个
+  // Find the input box: contenteditable / textarea / role=textbox; pick the largest one in the lower half of the viewport, near the center
   const findAnchor = () => {
     const sel = '[contenteditable="true"], textarea, [role="textbox"]'
     let best = null, bestArea = 0
@@ -158,13 +158,13 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
     return card
   }
 
-  // 把应用自带的整屏底色打透明（只动近乎满屏的元素，卡片和小面板不碰）
+  // Make the app's full-screen background transparent (only touch near-fullscreen elements, leave cards and small panels alone)
   const hideAppBackground = () => {
     if (!WM) return
     try {
       const vw = innerWidth, vh = innerHeight
       const mine = document.getElementById('agarmor-watermark')
-      // 多跑几趟：把一层打透明，下一层才会露出来
+      // Run several passes: only after one layer is made transparent does the next show
       for (let pass = 0; pass < 3; pass++) {
         for (const el of document.querySelectorAll('body, body *')) {
           if (el === mine || (mine && mine.contains(el))) continue
@@ -184,11 +184,11 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
   }
 
   const place = () => {
-    if (!d.isConnected) document.documentElement.appendChild(d) // 被 SPA 清掉就补回
+    if (!d.isConnected) document.documentElement.appendChild(d) // put it back if the SPA cleared it
     ensureWatermark()
     hideAppBackground()
 
-    // 水印按**窗口**居中（背景居中就是整窗正中，不跟着侧栏/输入框跑）
+    // Center the watermark by **window** (background centered means the whole window's center, not following the sidebar/input box)
     if (WM) {
       const wm = document.getElementById('agarmor-watermark')
       const span = wm && wm.firstElementChild
@@ -236,16 +236,16 @@ export const badgeJs = (logoSrcUrl = '', { watermark = false } = {}) => {
 })()`
 }
 
-/** 兼容旧调用（默认只留角标，不插背景水印） */
+/** Legacy call compatibility (badge only by default, no background watermark) */
 export const BADGE_JS = badgeJs('', { watermark: false })
 
-/** 按配置生成：divert/badge 走同一份 config，水印默认关闭（显式 watermark.enabled === true 才开） */
+/** Generate from config: divert/badge share one config, watermark off by default (only on when watermark.enabled === true explicitly) */
 export const badgeJsFor = (cfg) => {
   const wm = cfg?.watermark?.enabled === true
   return badgeJs(wm ? logoSrc() : '', { watermark: wm })
 }
 
-/** 主进程侧：四重时机 + 轮询补插 + 处理已存在的窗口 */
+/** Main-process side: four timings + polling re-injection + handling already-open windows */
 export function badgeBlock(opts = {}) {
   const wm = opts?.watermark === true
   const js = JSON.stringify(badgeJs(wm ? logoSrc() : '', { ...opts, watermark: wm }))
@@ -282,7 +282,7 @@ export function badgeBlock(opts = {}) {
   ].join('\n')
 }
 
-/** 幂等注入：已是当前版就 noop；旧版先切尾巴再追加新版 */
+/** Idempotent injection: noop if already current; for an old version cut the tail first, then append the new block */
 export function injectBadge(asar, mainPath = TARGET_ENTRY, opts = {}) {
   const src = readEntry(asar, mainPath)
   if (!src) return { ok: false, why: 'main-missing' }

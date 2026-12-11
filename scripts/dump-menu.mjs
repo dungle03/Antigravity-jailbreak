@@ -1,4 +1,4 @@
-// 点开模型菜单并 dump 可点的项（调试用）
+// Open the model menu and dump the clickable items (for debugging)
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const pages = l.filter((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const p = pages[pages.length - 1]

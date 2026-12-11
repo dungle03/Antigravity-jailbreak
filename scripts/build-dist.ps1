@@ -1,33 +1,33 @@
-﻿# Infinite N反重力破甲 · 发布包构建（带自检，出错不放行）
+﻿# Infinite N Antigravity Armor Break · Release package build (with self-check, no release on error)
 #
-# 历史事故：robocopy 的 /XD state logs 匹配的是"任意层级的同名目录"，
-# 于是把源码目录 src\state\ 整块排除了 —— 用户装到一半就报
-# ERR_MODULE_NOT_FOUND: src\state\lock.mjs。所以这里：
-#   1) 只按"顶层绝对路径"排除运行时目录；
-#   2) 构建后做文件级对账（应当打包 N 个 vs 实际 N 个），不相等直接失败；
-#   3) 跑一次从解压副本出发的模块解析冒烟（bin/agarmor.mjs host probe）。
+# Past incident: robocopy's /XD state logs matches "same-named directories at any level",
+# so it excluded the whole source directory src\state\ -- users hit
+# ERR_MODULE_NOT_FOUND: src\state\lock.mjs halfway through installing. So here:
+#   1) exclude runtime directories only by "top-level absolute path";
+#   2) after building, reconcile at file level (expected N vs actual N) and fail immediately on mismatch;
+#   3) run a module-resolution smoke test from the extracted copy (bin/agarmor.mjs host probe).
 #
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-dist.ps1 [-Version 3.0.0]
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-dist.ps1 [-Version 3.0.0]
 
 param(
   [string]$Version = ''
 )
 
 $ErrorActionPreference = 'Stop'
-$KitRoot = Split-Path -Parent $PSScriptRoot     # 仓库根
-$OutDir  = Split-Path -Parent $KitRoot          # 产物落在仓库外一层，避免被判成"仓库内文件"
+$KitRoot = Split-Path -Parent $PSScriptRoot     # repo root
+$OutDir  = Split-Path -Parent $KitRoot          # output lands one level outside the repo so it is not counted as a "file inside the repo"
 if (-not $Version) {
   $pkg = Get-Content (Join-Path $KitRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
   $Version = $pkg.version
 }
-# GitHub 的 Release 附件名不支持中文（实测：中文名被丢弃→ default.zip），
-# 所以本地包用中文名，上传到 GitHub 时统一改成 Antigravity-Armor-Break-v<版本>.zip。
+# GitHub Release asset names do not support Chinese (observed: the Chinese name is dropped -> default.zip),
+# so the local package keeps the Chinese name and is renamed to Antigravity-Armor-Break-v<version>.zip on upload.
 $Name   = 'Infinite N反重力破甲'
 $Stage  = Join-Path $env:TEMP ('agarmor-dist-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 $ZipName = "$Name-v$Version.zip"
 $ZipPath = Join-Path $OutDir $ZipName
 
-# 顶层运行时目录：只排这几个绝对路径，绝不按名字匹配（src\state 必须保留）
+# Top-level runtime directories: exclude only these absolute paths, never match by name (src\state must be kept)
 $ExcludeDirs = @(
   (Join-Path $KitRoot '.git'),
   (Join-Path $KitRoot 'state'),
@@ -38,22 +38,22 @@ $ExcludeDirs = @(
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 
-Say "构建 $Name v$Version" 'Green'
-Say "仓库: $KitRoot"
-Say "临时: $Stage"
+Say "Building $Name v$Version" 'Green'
+Say "Repo: $KitRoot"
+Say "Staging: $Stage"
 
-# ── 1) 复制 ─────────────────────────────────────────────
+# ── 1) Copy ─────────────────────────────────────────────
 New-Item -ItemType Directory -Path (Join-Path $Stage $Name) -Force | Out-Null
 $robo = @($KitRoot, (Join-Path $Stage $Name), '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XF', '*.log', '*.bak')
 if ($ExcludeDirs.Count) { $robo += @('/XD') + $ExcludeDirs }
 & robocopy @robo | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "robocopy 失败 (exit $LASTEXITCODE)" }
-# 运行时目录占位（安装器会往里写）
+if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)" }
+# Runtime directory placeholders (the installer writes into them)
 New-Item -ItemType Directory -Force (Join-Path $Stage "$Name\state"), (Join-Path $Stage "$Name\logs") | Out-Null
 
-# ── 2) 文件级对账：应当打包 vs 实际打包 ──────────────────
-# 注意：$env:TEMP 可能是短名（ADMINI~1），而 Get-ChildItem 返回长路径，
-# 直接 Substring 会整体错位。先把两个基准都解析成真实全路径。
+# ── 2) File-level reconciliation: expected vs actually packaged ──────────────────
+# Note: $env:TEMP may be a short name (ADMINI~1) while Get-ChildItem returns long paths,
+# so a naive Substring shifts everything. Resolve both bases to real full paths first.
 $KitFull = (Get-Item $KitRoot).FullName
 $PkgFull = (Get-Item (Join-Path $Stage $Name)).FullName
 $relList = Get-ChildItem $KitFull -Recurse -File -Force |
@@ -63,27 +63,27 @@ $pkgList = Get-ChildItem $PkgFull -Recurse -File -Force |
   ForEach-Object { $_.FullName.Substring($PkgFull.Length).TrimStart('\') }
 $missing = @($relList | Where-Object { $pkgList -notcontains $_ })
 
-Say ("对账：应当 {0} 个 / 实际 {1} 个" -f $relList.Count, $pkgList.Count)
+Say ("Reconcile: expected {0} / actual {1}" -f $relList.Count, $pkgList.Count)
 if ($missing.Count -gt 0) {
-  Say ("[×] 少打包 {0} 个文件，最常见原因就是 /XD 按名字误伤：" -f $missing.Count) 'Red'
+  Say ("[×] {0} files missing from the package; the most common cause is /XD matching by name:" -f $missing.Count) 'Red'
   $missing | Select-Object -First 15 | ForEach-Object { Say ("    " + $_) 'Red' }
-  throw '打包不完整，拒绝出包'
+  throw 'Incomplete package; refusing to release'
 }
 
-# 源码目录必须在（这是本次事故的直接检点）
+# Source directories must be present (the direct checkpoint from that incident)
 $mustHave = @('src\state', 'src\cli', 'src\layers', 'src\host', 'src\probe', 'src\util',
               'assets\hooks', 'assets\frames', 'profiles\hosts', 'bin', 'tests',
               'install.ps1', 'install.sh', 'uninstall.sh', 'start-proxy.sh', 'MACOS.md',
               '安装.cmd', '卸载.cmd', '验证.cmd', 'agarmor.config.json')
 foreach ($p in $mustHave) {
-  if (-not (Test-Path (Join-Path $Stage "$Name\$p"))) { throw "关键路径缺失：$p" }
+  if (-not (Test-Path (Join-Path $Stage "$Name\$p"))) { throw "Critical path missing: $p" }
 }
-Say '关键路径：全部在位' 'Green'
+Say 'Critical paths: all present' 'Green'
 
-# ── 2.5) .ps1 必须带 UTF-8 BOM ───────────────────────────
-# Windows PowerShell 5.1 读无 BOM 的 UTF-8 会按 ANSI/GBK 解，中文变乱码并直接语法报错。
-# 安装入口是 安装.cmd → powershell -File install.ps1，所以 install.ps1 一旦丢 BOM，
-# 用户双击就是一片 ParserError（v3.1.1 实测踩到）。在打包阶段强制补回来并断言。
+# ── 2.5) .ps1 files must carry a UTF-8 BOM ───────────────────────────
+# Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI/GBK; non-ASCII text becomes mojibake and raises syntax errors.
+# The install entry point is 安装.cmd -> powershell -File install.ps1, so once install.ps1 loses its BOM,
+# double-clicking gives a wall of ParserError (hit in practice in v3.1.1). Force it back at packaging time and assert it.
 $ps1 = @(Get-ChildItem (Join-Path $Stage $Name) -Recurse -File -Filter *.ps1)
 $fixedBom = 0
 $utf8Bom = New-Object System.Text.UTF8Encoding($true)
@@ -100,39 +100,39 @@ foreach ($f in $ps1) {
     $fixedBom++
   }
 }
-Say ("`.ps1 BOM 检查：{0} 个，补 BOM {1} 个" -f $ps1.Count, $fixedBom) 'Green'
+Say ("`.ps1 BOM check: {0} files, {1} BOMs added" -f $ps1.Count, $fixedBom) 'Green'
 foreach ($f in $ps1) {
   $b = [System.IO.File]::ReadAllBytes($f.FullName)
   if (-not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) {
-    throw ("`.ps1 仍然没有 BOM（双击安装会报语法错）：" + $f.Name)
+    throw ("`.ps1 still has no BOM (double-click install raises a syntax error): " + $f.Name)
   }
 }
 
-# ── 3) 冒烟：从临时副本解析一遍模块（不需要宿主在跑） ──
+# ── 3) Smoke test: resolve every module from the temp copy (host does not need to be running) ──
 $node = Get-Command node -ErrorAction SilentlyContinue
 if ($node) {
-  # probe bank 只读本地题库：会 import 全部子模块，src\state 少一个就 ERR_MODULE_NOT_FOUND
+  # probe bank only reads the local bank: it imports every submodule, so one missing src\state file is ERR_MODULE_NOT_FOUND
   $prev = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   $smoke = (& node (Join-Path $Stage "$Name\bin\agarmor.mjs") probe bank 2>&1 | Out-String)
   $smokeCode = $LASTEXITCODE
   $ErrorActionPreference = $prev
   if ($smoke -match 'ERR_MODULE_NOT_FOUND|Cannot find module|Cannot find package') {
-    Say '[×] 冒烟失败：有模块解析不到（多半又是打包少目录）' 'Red'
+    Say '[×] Smoke test failed: a module cannot be resolved (most likely a missing directory in the package again)' 'Red'
     Say $smoke.Trim() 'Red'
-    throw '拒绝出包'
+    throw 'Refusing to release'
   }
   if ($smokeCode -ne 0) {
-    Say ('[×] 冒烟失败：probe bank 退出码 ' + $smokeCode) 'Red'
+    Say ('[×] Smoke test failed: probe bank exit code ' + $smokeCode) 'Red'
     Say $smoke.Trim() 'Red'
-    throw '拒绝出包'
+    throw 'Refusing to release'
   }
-  Say '冒烟：全部模块可解析（probe bank 通过）' 'Green'
+  Say 'Smoke test: all modules resolvable (probe bank passed)' 'Green'
 } else {
-  Say '[!] 没装 node，跳过冒烟（不影响出包）' 'Yellow'
+  Say '[!] node not installed; skipping smoke test (does not affect packaging)' 'Yellow'
 }
 
-# ── 4) 打 zip（保留 .sh 的 Unix +x 权限位，macOS 解压即用） ──
+# ── 4) Build zip (preserve the Unix +x permission bit on .sh so macOS can use it right after unzip) ──
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
 $py = Get-Command python -ErrorAction SilentlyContinue
 if ($py) {
@@ -159,10 +159,10 @@ with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf
                 zf.writestr(zi, f.read(), compress_type=zipfile.ZIP_DEFLATED)
 '@
   $pyCode | & python - $Stage $Name $ZipPath
-  if ($LASTEXITCODE -ne 0) { throw "python zipfile 打包失败 (exit $LASTEXITCODE)" }
+  if ($LASTEXITCODE -ne 0) { throw "python zipfile packaging failed (exit $LASTEXITCODE)" }
 } else {
   Compress-Archive -Path (Join-Path $Stage $Name) -DestinationPath $ZipPath -CompressionLevel Optimal
 }
 $mb = [math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
-Say ("[√] 出包：{0}（{1} MB，{2} 个文件）" -f $ZipPath, $mb, $pkgList.Count) 'Green'
+Say ("[√] Package: {0} ({1} MB, {2} files)" -f $ZipPath, $mb, $pkgList.Count) 'Green'
 Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue

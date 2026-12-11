@@ -1,10 +1,10 @@
-// 出站路径：divert 往上游发请求时走哪条路。
+// Egress path: which route divert takes when sending requests upstream.
 //
-// 事故背景（论坛 12 楼那份诊断的机制，在本仓同样成立）：
-//   asar 把 `--cloud_code_endpoint` 改指本地后，`loadCodeAssist` 这类**账号类请求**也会进本代理；
-//   而我们过去只会裸连。用户如果用 Clash TUN 并且关掉了 Windows「系统代理」（ProxyEnable=0），
-//   node 发出的裸连接不一定被 TUN 接管 → 15 秒超时 → 502 → 应用卡在 OAuth 换 token，
-//   表现为「登录无网络」。所以按"配置 → 环境变量 → 系统代理 → 裸连"依次找出口，并把结果写进日志。
+// Incident background (the mechanism from the forum post #12 diagnosis also applies to this repo):
+//   after asar repoints `--cloud_code_endpoint` to local, **account-type requests** like `loadCodeAssist` also enter this proxy;
+//   and we used to only make bare connections. If the user runs Clash TUN with the Windows "system proxy" turned off (ProxyEnable=0),
+//   the bare connection node makes may not be captured by TUN → 15s timeout → 502 → the app hangs on the OAuth token exchange,
+//   showing up as "login has no network". So we look for an egress in the order "config → env vars → system proxy → direct", and write the result to the log.
 import { execFileSync } from 'node:child_process'
 import { connect as netConnect } from 'node:net'
 import { connect as tlsConnect } from 'node:tls'
@@ -19,7 +19,7 @@ export function parseProxyUrl(raw) {
   if (!/^[a-z]+:\/\//i.test(s)) s = 'http://' + s
   try {
     const u = new URL(s)
-    if (!/^https?:$/.test(u.protocol)) return null   // socks / PAC 暂不支持，明确返回 null 而不是瞎猜
+    if (!/^https?:$/.test(u.protocol)) return null   // socks / PAC not supported yet: return null explicitly instead of guessing
     if (!u.hostname || !u.port) return null
     return { kind: 'http', url: `${u.protocol}//${u.hostname}:${u.port}` }
   } catch { return null }
@@ -27,7 +27,7 @@ export function parseProxyUrl(raw) {
 
 const defaultExec = (args) => execFileSync('reg', args, { encoding: 'utf8', windowsHide: true, timeout: 3000 })
 
-/** 读「系统代理」：Windows 走注册表 Internet Settings，macOS 走 scutil --proxy。给了 run 注入就按老路解析（单测用）。 */
+/** Read the "system proxy": on Windows via the registry Internet Settings, on macOS via scutil --proxy. When run is injected, parse the old way (for unit tests). */
 export function systemProxy({ run } = {}) {
   if (!run && IS_MAC) {
     try {
@@ -61,10 +61,10 @@ export function systemProxy({ run } = {}) {
   } catch { return null }
 }
 
-/** 我们自己的私有出口变量：与用户的 HTTPS_PROXY 解耦，避免叠车 */
+/** Our own private egress variable: decoupled from the user's HTTPS_PROXY to avoid double-hopping */
 export const PRIVATE_ENV = 'AGARMOR_UPSTREAM_PROXY'
 
-/** 这个代理地址是不是就打在我们自己身上（50100）—— 打在自己身上必须直连，否则环回 */
+/** Is this proxy address pointed at ourselves (50100) — a self-address must go direct, otherwise it loops */
 export function isSelfProxy(p, port = 50100) {
   if (!p?.url) return false
   try {
@@ -75,7 +75,7 @@ export function isSelfProxy(p, port = 50100) {
   } catch { return false }
 }
 
-/** 显式配置 > 私有环境变量 > HTTPS_PROXY > 系统代理 > 直连（命中自己的一律降为直连） */
+/** Explicit config > private env var > HTTPS_PROXY > system proxy > direct (anything hitting ourselves is demoted to direct) */
 export function resolveEgress(cfg = {}, env = process.env, deps = {}) {
   const port = cfg.divert?.port || 50100
   const explicit = cfg.divert?.proxy
@@ -104,15 +104,15 @@ export function describeEgress(e) {
   return e.kind === 'direct' ? `direct(${e.why})` : `${e.url}(${e.why})`
 }
 
-/** 这条路叠车的风险提示：2.39 起客户端自己会读系统代理，我们再跟着读就成了两段 */
+/** Double-hop risk note for this route: since 2.39 the client reads the system proxy itself, so if we read it too it becomes two hops */
 export function egressRisk(e) {
   if (e.why === 'env' || e.why === 'system') {
-    return `${e.why} 出口可能与客户端自身的系统代理叠车（2.39 起客户端会读系统代理）；不稳就设 ${PRIVATE_ENV} 或 divert.proxy=direct`
+    return `${e.why} egress may double-hop with the client's own system proxy (since 2.39 the client reads the system proxy); if unstable, set ${PRIVATE_ENV} or divert.proxy=direct`
   }
   return ''
 }
 
-/** 通过 HTTP 代理建到 host:port 的 TLS 隧道（CONNECT） */
+/** Build a TLS tunnel to host:port through an HTTP proxy (CONNECT) */
 export function tunnelViaProxy(proxyUrl, host, port, timeoutMs = 20000) {
   const p = new URL(proxyUrl)
   return new Promise((resolve, reject) => {

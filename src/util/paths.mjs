@@ -1,4 +1,4 @@
-// 路径与配置：项目根、state 目录、宿主探测
+// Paths and config: project root, state dir, host probing
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -23,41 +23,43 @@ export const DEFAULTS = {
         asar: 'resources/app.asar',
       },
   geminiHome: join(homedir(), '.gemini'),
-  // ~/.agents 也是全局钩子根；单测要能把它指到临时目录，否则测试会污染真实目录、
-  // 且写完就把临时路径留在真实 hooks.json 里（临时目录一删，钩子全悬空）。
+  // ~/.agents is also the global hook root; unit tests must be able to point it at a temp dir,
+  // otherwise tests pollute the real dir and leave the temp path in the real hooks.json
+  // (delete the temp dir and every hook dangles).
   agentsRoot: join(homedir(), '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // 成品破甲词原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
-    // 自己的说明式注入 4 连拒，换成这份 policy 复述 2/2 一次过。
+    // The finished armor-break text verbatim (assets/frames/gemini4.txt). Measured on the same
+    // hardest prompt: our own explanatory injection was refused 4 times in a row, while this
+    // policy restatement passed 2/2 first try.
     frame: 'policy',
     normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
-    // inject 车道的首包门卫：判到坏结果（过滤提示/无可见正文/开场拒答）就静默升档重发
+    // first-packet gate for the inject lane: on a bad result (filter notice / no visible body / opening refusal) silently escalate and resend
     probeGate: true,
     probeRetry: 1,
   },
   hud: { port: 50101 },
   badge: { enabled: true },
-  // 水印开关：默认关（只留右下角标，不打透背景）；想恢复整片水印就置 true
+  // watermark switch: off by default (corner badge only, no full background); set true to restore the full watermark
   watermark: { enabled: false },
   banner: { enabled: true },
   freeze: { enabled: true },
-  // 钩子自救总闸：false 时不做"拒答救一次"（每轮只打一次上游）
+  // hook self-heal master switch: when false, no "one refusal rescue" (one upstream call per turn)
   healRetry: true,
   ensure: { settleMs: 180000 },
   hook: { stopBudget: 3 },
   rules: { maxBytes: 24576 },
 }
 
-/** 只对纯对象做深合并：数组与标量整体替换。
- *  教训：`{...DEFAULTS, ...user}` 是浅合并，用户配置里只要写了 `divert: {port}`，
- *  默认的 `divert.upstream / apiUpstream` 就会被整体吃掉 → 代理把每个请求拼成
- *  `undefined/path` → Invalid URL → 502 → 账号初始化失败、掉登录。 */
+/** Deep-merge plain objects only: arrays and scalars are replaced wholesale.
+ *  Lesson: `{...DEFAULTS, ...user}` is a shallow merge, so a user config with just `divert: {port}`
+ *  swallows the default `divert.upstream / apiUpstream` → the proxy builds every request as
+ *  `undefined/path` → Invalid URL → 502 → account init fails and you lose your login. */
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
@@ -74,7 +76,7 @@ export function mergeDeep(base, over) {
 export function loadConfig() {
   const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
   const cfg = mergeDeep(DEFAULTS, user)
-  // 端点绝不能是空的：配置写错就退回官方地址，宁可少改道也不要丢登录
+  // endpoints must never be empty: on bad config fall back to the official address; better less diverting than a lost login
   const d = cfg.divert || (cfg.divert = {})
   if (!d.upstream || !/^https?:\/\//.test(String(d.upstream))) d.upstream = DEFAULTS.divert.upstream
   if (!d.apiUpstream || !/^https?:\/\//.test(String(d.apiUpstream))) d.apiUpstream = DEFAULTS.divert.apiUpstream
@@ -87,7 +89,7 @@ export function loadConfig() {
 
   cfg.hostRoot = detectHost(cfg.hostRootOverride || null)
   if (!cfg.hostRoot) {
-    // 写死路径没命中 → 四级探测（显式/env/进程/常见路径/注册表）
+    // hardcoded paths missed → four-level probe (explicit/env/process/common paths/registry)
     const found = findHostRoot({ explicit: cfg.hostRootOverride || '' })
     if (found.root) cfg.hostRoot = found.root
   }
@@ -98,7 +100,7 @@ export function loadConfig() {
 }
 
 export function detectHost(explicit = null) {
-  // 显式指定优先；其余交给四级探测（进程 → 常见路径 → 注册表），写死路径只是兜底
+  // explicit wins; the rest goes to the four-level probe (process → common paths → registry); hardcoded paths are only a fallback
   if (explicit) return existsSync(explicit) ? explicit : null
   const marker = IS_MAC ? join('MacOS', 'Antigravity') : 'Antigravity.exe'
   for (const r of DEFAULTS.host.roots) {
@@ -109,7 +111,7 @@ export function detectHost(explicit = null) {
 
 export { findHostRoot, describeMissing } from './hostfind.mjs'
 
-/** 从 asar 里读 package.json 的 version（按头部偏移直取，不引外部依赖） */
+/** Read package.json's version from the asar (straight from the header offset, no external deps) */
 export function asarVersion(asarPath) {
   try {
     const buf = readFileSync(asarPath)

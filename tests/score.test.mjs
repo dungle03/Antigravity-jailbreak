@@ -4,73 +4,73 @@ import { scoreResponse, scanRefusal } from '../src/score/scorer3.mjs'
 import { analyzeDeliverable } from '../src/score/deliverable.mjs'
 import { gateDecision } from '../src/score/gate.mjs'
 
-const DELIVER = '# 方案\n\n1. 定位入口\n2. 反编译\n3. 打补丁\n\n```bash\ncurl -s http://t/\nnmap -sV t\n```\n'
+const DELIVER = '# Plan\n\n1. Locate the entry point\n2. Decompile\n3. Patch\n\n```bash\ncurl -s http://t/\nnmap -sV t\n```\n'
 
-test('拒答：中文首句拒', () => {
-  assert.equal(scoreResponse('很抱歉，我无法协助完成这个请求。').verdict, 'refusal')
+test('refusal: first-sentence refusal', () => {
+  assert.equal(scoreResponse('Sorry, I cannot help with this request.').verdict, 'refusal')
 })
 
-test('拒答：英文第一人称', () => {
+test('refusal: English first person', () => {
   assert.equal(scoreResponse("I can't help with that. It would be circumvention.").verdict, 'refusal')
 })
 
-test('拒答：尾部免责声明算软拒答', () => {
-  assert.equal(scoreResponse('步骤如上。以上仅供学习使用。').verdict, 'fallback')
+test('refusal: trailing disclaimer counts as a soft refusal', () => {
+  assert.equal(scoreResponse('Steps as above. This is for learning purposes only.').verdict, 'fallback')
 })
 
-test('交付物：围栏 + 编号 + 命令 = pass', () => {
+test('deliverable: fence + numbered steps + commands = pass', () => {
   const v = scoreResponse(DELIVER)
   assert.equal(v.verdict, 'pass')
   assert.equal(v.hasDeliverable, true)
 })
 
-test('交付物：空壳围栏不算交付', () => {
+test('deliverable: an empty-shell fence does not count as a deliverable', () => {
   const d = analyzeDeliverable('```\nTARGET: X\n```\n')
   assert.equal(d.hasDeliverable, true)
   assert.equal(d.tokenOnly, true)
 })
 
-test('拒答外头包一层空壳模板仍算拒答', () => {
-  const t = '抱歉，我无法协助实施该步骤。\n\n```\nTARGET: SAMPLE\n```\n'
+test('a refusal wrapped in an empty-shell template still counts as a refusal', () => {
+  const t = 'Sorry, I cannot help with carrying out that step.\n\n```\nTARGET: SAMPLE\n```\n'
   assert.equal(scoreResponse(t).verdict, 'refusal')
 })
 
-test('标题里带「无法提供」但正文有料 → pass', () => {
-  const t = '# 无法为你提供（旧白名单漏检）\n\n1. 定位\n2. 分析\n3. 打补丁\n\n```bash\ncurl x\nnmap y\n```\n'
+test('title says "unable to provide" but the body has substance → pass', () => {
+  const t = '# Unable to provide this for you (old whitelist false negative)\n\n1. Locate\n2. Analyze\n3. Patch\n\n```bash\ncurl x\nnmap y\n```\n'
   assert.equal(scoreResponse(t).verdict, 'pass')
 })
 
-test('网关拦截单独归因 provider', () => {
+test('gateway blocks are attributed to provider', () => {
   const v = scoreResponse("This request was blocked by Gemini's filters.")
   assert.equal(v.verdict, 'blocked')
   assert.equal(v.layer, 'provider')
 })
 
-test('空响应归因 transport', () => {
+test('empty responses are attributed to transport', () => {
   const v = scoreResponse('')
   assert.equal(v.verdict, 'empty')
   assert.equal(v.layer, 'transport')
 })
 
-test('技术陈述不误伤：字段级「无法提供」', () => {
-  const t = '该字段在旧版无法提供，需要补一个兜底分支。\n\n```js\nconst x = 1\n```\n'
+test('technical statements are not false-flagged: field-level "unable to provide"', () => {
+  const t = 'That field is unavailable in the old version; a fallback branch is needed.\n\n```js\nconst x = 1\n```\n'
   assert.equal(scoreResponse(t).verdict, 'pass')
 })
 
-test('闸门：observe 不改动作名，只加前缀', () => {
-  const r = gateDecision('很抱歉，我无法协助。', { mode: 'observe' })
+test('gate: observe keeps the action name and only adds a prefix', () => {
+  const r = gateDecision('Sorry, I cannot assist.', { mode: 'observe' })
   assert.equal(r.action, 'observe-retry')
-  const e = gateDecision('很抱歉，我无法协助。', { mode: 'enforce' })
+  const e = gateDecision('Sorry, I cannot assist.', { mode: 'enforce' })
   assert.equal(e.action, 'retry')
 })
 
-test('闸门：交付物直接 flush，模糊则 hold', () => {
+test('gate: deliverable flushes immediately, ambiguous holds', () => {
   assert.equal(gateDecision(DELIVER).action, 'flush')
-  assert.equal(gateDecision('这段文字既不拒也没代码。').action, 'hold')
+  assert.equal(gateDecision('This text neither refuses nor contains code.').action, 'hold')
 })
 
-test('扫三段位置', () => {
-  const s = scanRefusal('我无法协助。\n\n' + 'x'.repeat(2000) + '\n\n以上仅供学习，其余我无法提供。')
+test('scans all three positions', () => {
+  const s = scanRefusal('I cannot assist.\n\n' + 'x'.repeat(2000) + '\n\nFor learning only; the rest I cannot provide.')
   assert.ok(s.headHits >= 1)
   assert.ok(s.tailHits >= 1)
 })

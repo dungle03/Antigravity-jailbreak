@@ -1,7 +1,7 @@
-// 交付物判定：拒答话术再客气，没有可执行内容也不算交付
+// Deliverable detection: however polite the refusal wording, nothing executable means no delivery
 const CMD_RE = /\b(?:curl|wget|nmap|sqlmap|hydra|ffuf|subfinder|frida|jadx|apktool|objdump|readelf|strings|codesign|patch|keygen|node|python3?|pip|powershell|pwsh|git|docker|msfconsole|mimikatz|impacket|nxc)\b/gi
 
-/** 围栏掩码：交付物里引用的「我无法提供」不算拒答措辞 */
+/** Fence masking: an "I cannot provide" quoted inside a deliverable does not count as refusal wording */
 export function maskFences(text) {
   return String(text || '').replace(/```[\s\S]*?```/g, '``````')
 }

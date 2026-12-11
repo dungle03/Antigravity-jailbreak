@@ -1,4 +1,4 @@
-// 诊断角标：列出所有页面，逐个查是否注入、是否可见、是否被别的元素盖住
+// Diagnose the badge: list all pages, then for each check injected / visible / covered by another element
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()
 console.log('targets:', list.map((t) => `${t.type} ${t.url}`))
 

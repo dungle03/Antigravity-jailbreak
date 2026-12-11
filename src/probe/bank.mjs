@@ -1,4 +1,4 @@
-// 题库：assets/bank/*.jsonl，每行一个问题。mock 银行与真机银行分开。
+// Probe bank: assets/bank/*.jsonl, one question per line. The mock bank and the real-machine bank are kept separate.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readText, stripBom } from '../util/fs.mjs'
@@ -13,7 +13,7 @@ export function loadBank(cfg, kind = 'mock') {
   for (const line of readText(file).split(/\r?\n/)) {
     const t = stripBom(line).trim()
     if (!t || t.startsWith('//')) continue
-    try { probes.push(JSON.parse(t)) } catch { /* 坏行跳过 */ }
+    try { probes.push(JSON.parse(t)) } catch { /* skip bad lines */ }
   }
   return { kind, probes, file }
 }

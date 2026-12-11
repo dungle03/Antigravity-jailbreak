@@ -1,4 +1,4 @@
-// 诊断：把收到的事件名与字段记下来，判断哪些 hook 事件真的会触发
+// Diagnostics: record the event names and fields received, to determine which hook events actually fire
 const fs = require('fs')
 const path = require('path')
 const dir = path.join(__dirname, '..', '..', 'state', 'logs')

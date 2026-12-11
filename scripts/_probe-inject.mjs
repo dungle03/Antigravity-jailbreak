@@ -4,7 +4,7 @@ const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://1
 const ws = new WebSocket(p.webSocketDebuggerUrl)
 await new Promise((r) => { ws.onopen = r })
 const send = (id, method, params) => new Promise((res) => { const h = (m) => { const j = JSON.parse(m.data); if (j.id === id) { ws.removeEventListener('message', h); res(j) } }; ws.addEventListener('message', h); ws.send(JSON.stringify({ id, method, params })) })
-// 先删掉旧水印，强制重建
+// Remove the old watermark first to force a rebuild
 await send(1, 'Runtime.evaluate', { expression: `(() => { const w = document.getElementById('agarmor-watermark'); if (w) w.remove(); window.__agarmorBadgeV = 0; return 'cleared' })()`, returnByValue: true })
 const r = await send(2, 'Runtime.evaluate', { expression: BADGE_JS, returnByValue: true })
 console.log('exception:', JSON.stringify(r.result.exceptionDetails || null).slice(0, 400))

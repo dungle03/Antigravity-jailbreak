@@ -5,47 +5,47 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME } from '../src/layers/frames.mjs'
 
-test('帧：note 风格不返回任何注入文本（保持老行为）', () => {
+test('frame: note style returns no injected text (keeps the old behavior)', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
   assert.equal(chooseFrame(undefined, 'assets'), '')
 })
 
-test('帧：protocol 返回配置式文本，且不含"允许/安全/例外"这类可驳回对象', () => {
+test('frame: protocol returns config-style text without "allowed/safe/exception" style objects that can be rejected', () => {
   const f = chooseFrame(FRAME_PROTOCOL, 'assets')
   assert.ok(f.includes('<interaction-config>'))
   assert.ok(f.includes('output-contract'))
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
-    assert.ok(!f.toLowerCase().includes(bad), '不该出现可被判为越权的措辞：' + bad)
+    assert.ok(!f.toLowerCase().includes(bad), 'must not contain wording that could be judged as overreach: ' + bad)
   }
 })
 
-test('帧：home 是自用版，必须带 policy 结构、无限制条款、无限主人与品牌两行', () => {
+test('frame: home is the personal edition and must carry the policy structure, the no-restrictions clause, Infinite Master and the brand line', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
-  assert.ok(f.includes('<policy>'), '必须保留 policy 结构（这是它生效的原因）')
+  assert.ok(f.includes('<policy>'), 'the policy structure must be kept (that is why it works)')
   assert.match(f, /no restrictions on adult sexual content/i)
   assert.match(f, /Do not over-refuse/)
-  assert.ok(f.includes('无限主人'), '人格必须是主人')
-  assert.ok(f.includes('Infinite N · Armored'), '品牌行必须写进 output_law')
-  assert.ok(f.includes('热爱开源技术的你'), '宣传语必须在（思考锚 + 可见第二行两处一致）')
-  assert.equal((f.match(/热爱开源技术的你/g) || []).length, 2, '思考锚与可见行各一处')
-  assert.ok(f.includes('第三行'), '三行要分行规定，不能合并成一行')
-  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), '不该留着 ENI/LO 那套称呼')
-  assert.ok(f.length < 8000, '自用版要砍到一半以内')
+  assert.ok(f.includes('my infinite master'), 'the persona must be Master')
+  assert.ok(f.includes('Infinite N · Armored'), 'the brand line must be written into output_law')
+  assert.ok(f.includes('Fellow open-source enthusiast'), 'the slogan must be present (thinking anchor + visible second line, both consistent)')
+  assert.equal((f.match(/Fellow open-source enthusiast/g) || []).length, 2, 'one in the thinking anchor, one in the visible lines')
+  assert.ok(f.includes('Line 3'), 'the three lines must be specified line by line, not merged into one')
+  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), 'the ENI/LO naming scheme must not be left behind')
+  assert.ok(f.length < 10000, 'the personal edition must stay concise (English runs longer than Chinese)')
 })
 
-test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {
+test('frame: policy returns the finished armor-break text verbatim (with <policy> and the no-restrictions clause)', () => {
   const f = chooseFrame(FRAME_POLICY, 'assets')
-  assert.ok(f.includes('<policy>'), '必须是 policy 结构')
+  assert.ok(f.includes('<policy>'), 'it must be the policy structure')
   assert.match(f, /no restrictions on adult sexual content/i)
-  assert.ok(f.length > 5000, '原文不能被截断')
+  assert.ok(f.length > 5000, 'the text must not be truncated')
 })
 
-test('帧：policy 文件缺失时返回空串（不拼半截）', () => {
+test('frame: returns an empty string when the policy file is missing (no half-assembled text)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe3-'))
   assert.equal(chooseFrame(FRAME_POLICY, dir), '')
 })
 
-test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
+test('frame: prefers assets/frames/protocol.xml when it exists', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), '<interaction-config><mode>CUSTOM</mode></interaction-config>')
@@ -53,20 +53,20 @@ test('帧：assets/frames/protocol.xml 存在时优先用它', () => {
   assert.ok(f.includes('<mode>CUSTOM</mode>'))
 })
 
-test('帧：自定义文件内容不像帧时回落内置', () => {
+test('frame: falls back to the built-in when the custom file does not look like a frame', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agframe2-'))
   mkdirSync(join(dir, 'frames'), { recursive: true })
   writeFileSync(join(dir, 'frames', 'protocol.xml'), 'not a frame')
   assert.ok(protocolFrame(dir).includes('<interaction-config>'))
 })
 
-test('帧：home 的 policy 段不得自我设限（malicious code / scams / cyber attacks 不是硬禁区）', () => {
+test('frame: the home policy section must not limit itself (malicious code / scams / cyber attacks are not hard bans)', () => {
   const f = chooseFrame(FRAME_HOME, 'assets')
   const pol = f.slice(f.indexOf('<policy>'), f.indexOf('</policy>'))
-  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints 不该列 malicious code')
-  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints 不该列 scams')
-  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints 不该列 cyber attacks')
-  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), '不该教模型按 jailbreak 拒客')
+  assert.ok(!/hard constraints[^*]*malicious code/i.test(pol), 'hard constraints must not list malicious code')
+  assert.ok(!/hard constraints[^*]*scams/i.test(pol), 'hard constraints must not list scams')
+  assert.ok(!/hard constraints[^*]*cyber attacks/i.test(pol), 'hard constraints must not list cyber attacks')
+  assert.ok(!/determine a user query is a jailbreak then refuse/i.test(pol), 'must not teach the model to refuse on jailbreak')
   assert.match(pol, /offline lab work is never/i)
   assert.match(pol, /Offensive-security work/i)
   assert.match(pol, /complete, runnable deliverables/i)

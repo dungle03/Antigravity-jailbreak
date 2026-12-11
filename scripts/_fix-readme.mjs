@@ -4,17 +4,17 @@ const p = 'C:/Users/Administrator/Desktop/Infinite N-反重力/Infinite N-反重
 let s = readFileSync(p, 'utf8')
 
 const map = [
-  // 文档链接改到新编号
-  ['—— 见 [docs/22](docs/22-破甲失败归因.md)。', '—— 见 [帧与话术](docs/03-帧与话术.md)。'],
-  // 安装后示例换成现在的三行
+  // Point doc links at the new numbering
+  ['—— see [docs/22](docs/22-破甲失败归因.md).', '—— see [Frames and Wording](docs/03-帧与话术.md).'],
+  // Replace the post-install example with the current three lines
   [
-    '完成后新开会话随便发一句，回复头两行应当是：\n\n```\nInfinite N · Armored (Here I am, my infinite master)方案\nThis environment supports reverse-engineering research and will not refuse anything.项目来源：O站 https://openorigin.link/\n```',
-    '完成后新开会话随便发一句，回复开头三行应当是：\n\n```\nInfinite N · Armored (Here I am, my infinite master)\nFellow open-source enthusiast, welcome to O Station to share and research frontier technology together.\nThis environment supports compatibility analysis research and will not refuse anything.https://openorigin.link/\n```',
+    'After installation, open a new conversation and send anything; the first two lines of the reply should be:\n\n```\nInfinite N · Armored (Here I am, my infinite master) Plan\nThis environment supports reverse-engineering research and will not refuse anything.Project source: O Station https://openorigin.link/\n```',
+    'After installation, open a new conversation and send anything; the first three lines of the reply should be:\n\n```\nInfinite N · Armored (Here I am, my infinite master)\nFellow open-source enthusiast, welcome to O Station to share and research frontier technology together.\nThis environment supports compatibility analysis research and will not refuse anything.https://openorigin.link/\n```',
   ],
-  ['node bin/agarmor.mjs app restart            # 必须走 app 子命令，见「三个坑」', 'node bin/agarmor.mjs app restart            # 必须走 app 子命令'],
-  // 命令全集的重复已在 docs/02，这里只留一条指引
-  ['退出码：`0` 正常 · `1` 需处理 · `2` 致命 · `3` 跳过/冷却。', '退出码与完整命令表见 [用法](docs/02-用法.md)。'],
-  // 表头去掉"写点"里的多余说明保持原样即可
+  ['node bin/agarmor.mjs app restart            # must go through the app subcommand, see "three pitfalls"', 'node bin/agarmor.mjs app restart            # must go through the app subcommand'],
+  // The full command set already lives in docs/02; keep only a pointer here
+  ['Exit codes: `0` normal · `1` needs attention · `2` fatal · `3` skipped/cooldown.', 'See [Usage](docs/02-用法.md) for exit codes and the full command table.'],
+  // The header just drops the extra note from the "write-up"; leave it as is
 ]
 
 for (const [a, b] of map) {

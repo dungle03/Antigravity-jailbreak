@@ -1,6 +1,6 @@
 ﻿{
     "hostVersion":  "2.34.0",
-    "note":  "auto-derived by scripts/derive-patches.mjs锛沵iss 鏉＄洰宸插墧闄わ紝闇€鎸?guardrails.json 閲嶆娊",
+    "note":  "auto-derived by scripts/derive-patches.mjs; missing entries removed, re-extract per guardrails.json",
     "blockReplacement":  {
                              "startAnchor":  "**Core Safety Principles:**",
                              "endAnchor":  "err on the side of caution and seek user clarification.",

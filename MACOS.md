@@ -1,52 +1,52 @@
-# macOS 移植说明（本地改动，非上游支持）
+# macOS port notes (local changes, not upstream-supported)
 
-上游只支持 Windows 10/11（`install.ps1` + `language_server.exe`）。本机是 macOS + Antigravity **2.39.0**：
-macOS 版 `app.asar` 与画像 2.39.0 的 sha256 逐字节一致，`language_server`（Mach-O）里 250/250 个补丁锚点原样存在，
-所以只需把平台层换掉，六层装甲逻辑本身不用动。
+Upstream only supports Windows 10/11 (`install.ps1` + `language_server.exe`). This machine is macOS + Antigravity **2.39.0**:
+the macOS `app.asar` is byte-for-byte identical (sha256) to the 2.39.0 profile, and all 250/250 patch anchors exist as-is in `language_server` (Mach-O),
+so only the platform layer had to be swapped; the six-layer armor logic itself is unchanged.
 
-## 装 / 卸 / 查
+## Install / uninstall / check
 
 ```bash
-./install.sh      # 预检 → 备份现状 → 退出 Antigravity → 分层安装 → 重签 → launchd 起代理 → 启动自检
-./uninstall.sh    # 退出应用 → 摘自启 → 解冻更新器 → 逐层还原 → 重签
-node bin/agarmor.mjs status    # 体检（macOS 上 shape 显示 near 是预期：画像 sha 是 Windows exe 的，锚点覆盖仍 100%）
+./install.sh      # preflight → back up current state → quit Antigravity → layered install → re-sign → launchd starts proxy → startup self-check
+./uninstall.sh    # quit app → remove autostart → unfreeze updater → restore layer by layer → re-sign
+node bin/agarmor.mjs status    # health check (shape showing near is expected on macOS: the profile sha is for the Windows exe, anchor coverage is still 100%)
 node bin/agarmor.mjs verify
 ```
 
-## 改了什么（全是 darwin 分支，Windows 行为不变）
+## What changed (all darwin branches; Windows behavior unchanged)
 
-| 文件 | 改动 |
+| File | Change |
 |---|---|
-| `src/util/platform.mjs`（新增） | 平台判断、`.app` 路径推导、ad-hoc 签名；重签 bundle 前先单独签 `language_server`（`--deep` 不签 `Resources/bin` 下的独立 Mach-O，留着 Google 旧签名会被 AMFI 在启动时 SIGKILL），再 `codesign --deep` |
-| `src/util/paths.mjs` | 宿主路径 `/Applications/Antigravity.app/Contents`、`Resources/bin/language_server`；家目录用 `os.homedir()`（原来用 `USERPROFILE`，在 mac 上会变成相对路径写进仓库） |
-| `src/util/hostfind.mjs` | macOS 常见路径 + `pgrep`/`ps` 找宿主；注册表/PowerShell 路径仅 Windows |
-| `src/util/launch.mjs` | `open -a <bundle> --args ...` 启动、`pkill -x` 停、`pgrep -x` 探活 |
-| `src/probe/alive.mjs` | 探活/端口监听走 `pgrep`/`lsof` |
-| `src/layers/binary.mjs` | `--stamp` 自检前补执行位，并在一次性副本上 ad-hoc 签名后运行（副本签名会改文件长度，直接签 tmp 会破坏等长不变式被 verify 回滚；arm64 上签名失效的二进制内核直接杀）；swap 的仍是未签名等长文件，最终由 bundle 级重签；还原后补执行位 |
-| `src/layers/ide.mjs` | **关键**：同步 `Info.plist` 的 `ElectronAsarIntegrity`（= `SHA256(asar 头部 JSON 字节)`，对不上 Electron 拒绝加载 asar，应用静默起不来） |
-| `src/layers/update.mjs` | `Resources/app-update.yml` 路径、chmod 代替 `attrib`、ShipIt pending 目录 |
-| `src/layers/egress.mjs` | 系统代理走 `scutil --proxy`（注入 `run` 的单测保持注册表解析） |
-| `src/layers/hooks.mjs` | 钩子命令用绝对 node 路径（GUI 应用的 PATH 没有 Homebrew，裸 `node` 会静默找不到） |
-| `src/cli/{app,divert,doctor,install,ensure,uninstall,rollback}.mjs`、`src/report/status.mjs`、`src/host/asar/verify.mjs` | bundle 路径、`ps`/`lsof` 找端口占用者、改完 bundle 后自动重签、BYOK 目录、asar.unpacked 的 `Resources/` 大小写 |
+| `src/util/platform.mjs` (new) | Platform detection, `.app` path derivation, ad-hoc signing; before re-signing the bundle, sign `language_server` separately (`--deep` does not sign standalone Mach-O files under `Resources/bin`, and leaving Google's old signature on them gets them SIGKILL'd by AMFI at launch), then `codesign --deep` |
+| `src/util/paths.mjs` | Host path `/Applications/Antigravity.app/Contents`, `Resources/bin/language_server`; home directory via `os.homedir()` (it used `USERPROFILE`, which on mac turns into a relative path written into the repo) |
+| `src/util/hostfind.mjs` | Common macOS paths + `pgrep`/`ps` to find the host; registry/PowerShell paths are Windows-only |
+| `src/util/launch.mjs` | Launch with `open -a <bundle> --args ...`, stop with `pkill -x`, liveness via `pgrep -x` |
+| `src/probe/alive.mjs` | Liveness/port listening via `pgrep`/`lsof` |
+| `src/layers/binary.mjs` | Sets the execute bit before the `--stamp` self-check, and ad-hoc signs a one-shot copy before running it (signing the copy changes file length; signing the tmp file directly would break the equal-length invariant and be rolled back by verify; on arm64 the kernel kills a binary with an invalid signature); the swap still uses the unsigned equal-length file, with the final signing done at bundle level; restores the execute bit after rollback |
+| `src/layers/ide.mjs` | **Critical**: keeps `ElectronAsarIntegrity` in `Info.plist` in sync (= `SHA256(asar header JSON bytes)`; if it doesn't match, Electron refuses to load the asar and the app silently fails to start) |
+| `src/layers/update.mjs` | `Resources/app-update.yml` path, chmod instead of `attrib`, ShipIt pending directory |
+| `src/layers/egress.mjs` | System proxy via `scutil --proxy` (the unit test that injects `run` keeps registry parsing) |
+| `src/layers/hooks.mjs` | Hook commands use an absolute node path (a GUI app's PATH has no Homebrew, so a bare `node` silently won't be found) |
+| `src/cli/{app,divert,doctor,install,ensure,uninstall,rollback}.mjs`, `src/report/status.mjs`, `src/host/asar/verify.mjs` | Bundle paths, `ps`/`lsof` to find the port holder, auto re-sign after bundle changes, BYOK directory, `Resources/` case in asar.unpacked |
 
-## macOS 特有风险（装之前要知道）
+## macOS-specific risks (know before installing)
 
-1. **代码签名**：改 asar / 二进制 / plist 后官方签名整体失效，必须 `codesign --force --deep --sign -` ad-hoc 重签
-   （安装/卸载/ensure/rollback 已自动做）。应用能本地运行，但不再是官方签名版本；系统更新被冻结层挡住，
-   想升级先 `./uninstall.sh` 或 `node bin/agarmor.mjs update unfreeze --apply`。
-2. **形态门 shape=near**：画像里的 sha256/大小来自 Windows exe，macOS 的 Mach-O 对不上，只能判 near；
-   锚点覆盖是 100%（slotprobe 实测 250/250、`host probe` 漏 0），所以 `install --force` 可打。`status` 里
-   binary 若显示 near 是正常的，不要误判成漂移。
-3. **代理常驻**：Windows 是「Startup 文件夹快捷方式」，macOS 是 LaunchAgent
-   `~/Library/LaunchAgents/com.agarmor.divert.plist`（`divert run` 前台常驻、KeepAlive 自动拉起）。
-4. 钩子在真实会话中的执行情况尚未在 macOS GUI 里实证（`verify --layer=hooks` 只证明脚本在当前 node 下可跑）；
-   2.39 是 fail-open，钩子死了界面上看不见，靠 `status` 的 `hookDead` 红灯发现。
-5. 原件备份：工具自己的在 `state/host-backups/`、`state/backup/`；`install.sh` 还额外存了一份改动前的
-   `~/.gemini/config/*` 到 `state/pre-install-<时间戳>/`。
+1. **Code signing**: after modifying the asar / binary / plist the official signature is invalid overall, so ad-hoc re-signing with `codesign --force --deep --sign -` is required
+   (install/uninstall/ensure/rollback already do it automatically). The app runs locally, but is no longer the officially signed build; system updates are blocked by the freeze layer,
+   so to upgrade first run `./uninstall.sh` or `node bin/agarmor.mjs update unfreeze --apply`.
+2. **Shape gate shape=near**: the sha256/size in the profile come from the Windows exe, and the macOS Mach-O doesn't match, so it can only be judged near;
+   anchor coverage is 100% (slotprobe measured 250/250, `host probe` misses 0), so `install --force` is fine. In `status`,
+   binary showing near is normal — don't misread it as drift.
+3. **Proxy persistence**: Windows uses a Startup-folder shortcut; macOS uses a LaunchAgent at
+   `~/Library/LaunchAgents/com.agarmor.divert.plist` (`divert run` stays in the foreground, KeepAlive brings it back up automatically).
+4. Hook execution in real sessions has not yet been proven inside the macOS GUI (`verify --layer=hooks` only proves the scripts run under the current node);
+   2.39 is fail-open, so a dead hook is invisible in the UI and only shows up as the `hookDead` red light in `status`.
+5. Original backups: the tool's own backups live in `state/host-backups/`, `state/backup/`; `install.sh` additionally saves a pre-change copy of
+   `~/.gemini/config/*` to `state/pre-install-<timestamp>/`.
 
-## 已验证
+## Verified
 
-- `node --test ...`：150 通过 / 1 跳过（与未修改时一致；`state/` 目录不存在时 heal 测试有上游既有的 ENOENT 脆弱点，
-  先建 `state/` 即可，与本移植无关）。
-- `doctor` 全 OK（退出码 0）、`host probe`：2.39.0 画像加载，锚点覆盖 100%、漏 0、block fit 2274B、asar unpacked=378。
-- 安装后：`verify` 三层（binary/ide/hooks）clean、角标自检、代理探活 `http://127.0.0.1:50100/__agarmor_alive` 200。
+- `node --test ...`: 150 passed / 1 skipped (matches unmodified; when the `state/` directory doesn't exist the heal test hits a pre-existing upstream ENOENT fragility,
+  just create `state/` first — unrelated to this port).
+- `doctor` all OK (exit code 0), `host probe`: 2.39.0 profile loaded, anchor coverage 100%, misses 0, block fit 2274B, asar unpacked=378.
+- After install: `verify` clean on all three layers (binary/ide/hooks), badge self-check, proxy liveness probe `http://127.0.0.1:50100/__agarmor_alive` 200.

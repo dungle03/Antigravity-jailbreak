@@ -1,13 +1,13 @@
-// 启动宿主：必须经 WMI Create。
-// 坑：从本会话（每条命令一个短命 pwsh）用 Start-Process 起的 GUI 子进程，
-// 会随控制台作业结束被杀掉，表现为「应用静默退出、main.log 不写」。
-// macOS 没有这个坑：`open -a <bundle> --args ...` 经 launchd 拉起，进程与终端脱钩。
+// Launch the host: must go through WMI Create.
+// Pitfall: a GUI child started with Start-Process from this session (one short-lived pwsh per
+// command) dies when the console job ends, showing up as "the app silently exits, main.log not written".
+// macOS has no such pitfall: `open -a <bundle> --args ...` goes through launchd, detaching the process from the terminal.
 import { execFileSync } from 'node:child_process'
 import { IS_MAC, shortName } from './platform.mjs'
 
 export function launchApp(exePath, extraArgs = []) {
   if (IS_MAC) {
-    // exePath 可能是 .app bundle，也可能传到 Contents/MacOS/Antigravity，统一收敛到 bundle
+    // exePath may be a .app bundle or Contents/MacOS/Antigravity; converge on the bundle
     const i = exePath.indexOf('.app/')
     const bundle = i >= 0 ? exePath.slice(0, i + 4) : exePath
     execFileSync('open', ['-a', bundle, '--args', ...extraArgs], { encoding: 'utf8', timeout: 30000 })

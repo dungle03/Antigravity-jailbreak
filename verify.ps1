@@ -1,4 +1,4 @@
-﻿# Infinite N-反重力 · 自检
+﻿# Infinite N-Antigravity · SelfCheck
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -8,7 +8,7 @@ $Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocat
 $Cli = Join-Path $Kit 'bin\agarmor.mjs'
 
 Write-Host '==============================================' -ForegroundColor Cyan
-Write-Host '  Infinite N-反重力 · 自检' -ForegroundColor Cyan
+Write-Host '  Infinite N-Antigravity · SelfCheck' -ForegroundColor Cyan
 Write-Host '==============================================' -ForegroundColor Cyan
 Write-Host ''
 
@@ -26,9 +26,9 @@ $s4 = $LASTEXITCODE
 
 Write-Host ''
 if ($s2 -eq 0 -and $s3 -eq 0 -and $s4 -eq 0) {
-  Write-Host '[√] 自检通过：补丁、代理、角标都在位。' -ForegroundColor Green
+  Write-Host '[√] SelfCheck passed: patches, proxy and badge are all in place.' -ForegroundColor Green
 } else {
-  Write-Host '[!] 自检没过。已经装过的话，关掉 Antigravity 重跑 安装.cmd 可自愈。' -ForegroundColor Yellow
+  Write-Host '[!] SelfCheck failed. If already installed, close Antigravity and re-run 安装.cmd to self-heal.' -ForegroundColor Yellow
 }
 Write-Host ''
-try { if (-not [Console]::IsInputRedirected) { Read-Host '按回车退出' } } catch {}
+try { if (-not [Console]::IsInputRedirected) { Read-Host 'Press Enter to exit' } } catch {}

@@ -1,4 +1,4 @@
-// 二次插桩：跑真角标块，同时把 _agPut 的关键分支写日志
+// Second instrumentation pass: run the real badge block and log the key branches of _agPut
 import { writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { openAsar, readEntry } from '../src/host/asar/read.mjs'

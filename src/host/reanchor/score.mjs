@@ -1,4 +1,4 @@
-// 重锚 · 打分：唯一命中 / 族一致 / 余量 / 相似度 / 行长
+// Reanchor · scoring: unique hit / family consistency / room / similarity / line length
 export const MIN_SCORE = 60
 
 export function scoreCandidate(c, { maxLine = 1400 } = {}) {

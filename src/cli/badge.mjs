@@ -1,4 +1,4 @@
-// badge：查/当场推角标。push 走 CDP，只用于"现在就想看到"，正本仍在 asar 里
+// badge: inspect/push the badge on the spot. push goes over CDP, only for "I want to see it now"; the source of truth stays in the asar
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { BADGE_JS, badgeJsFor, MARK } from '../layers/badge.mjs'
@@ -37,20 +37,20 @@ export async function run(cfg, { flags, opts, rest }) {
       out.pages.push({ url: p.url, found: await evaluate(p, `!!document.getElementById('agarmor-badge')`) })
     }
     if (flags.json) { console.log(JSON.stringify(out, null, 2)); return EXIT.OK }
-    log.raw('asar 内已装: ' + (inAsar ? '是' : '否'))
-    if (!ps) log.raw('CDP 未开（要现场核对用 app restart --cdp=9222）')
-    for (const p of out.pages) log.raw(`  ${p.found ? '有' : '无'}  ${p.url.slice(0, 60)}`)
+    log.raw('installed in asar: ' + (inAsar ? 'yes' : 'no'))
+    if (!ps) log.raw('CDP not open (for on-the-spot checking use app restart --cdp=9222)')
+    for (const p of out.pages) log.raw(`  ${p.found ? 'present' : 'absent'}  ${p.url.slice(0, 60)}`)
     return EXIT.OK
   }
 
   if (sub === 'push') {
     const ps = await pages()
-    if (!ps) { log.error('CDP 未开：先 app restart --cdp=9222'); return EXIT.ACTION }
-    if (!ps.length) { log.warn('没有可注入的页面'); return EXIT.ACTION }
+    if (!ps) { log.error('CDP not open: run app restart --cdp=9222 first'); return EXIT.ACTION }
+    if (!ps.length) { log.warn('no pages to inject into'); return EXIT.ACTION }
     for (const p of ps) {
       await evaluate(p, badgeJsFor(cfg))
       const ok = await evaluate(p, `!!document.getElementById('agarmor-badge')`)
-      log[ok ? 'ok' : 'warn'](`${ok ? '已注入' : '注入后仍找不到'}  ${p.url.slice(0, 60)}`)
+      log[ok ? 'ok' : 'warn'](`${ok ? 'injected' : 'still not found after injection'}  ${p.url.slice(0, 60)}`)
     }
     return EXIT.OK
   }
@@ -62,7 +62,7 @@ export async function run(cfg, { flags, opts, rest }) {
       const raw = await evaluate(p, `(async () => {
         const d0 = document.getElementById('agarmor-badge')
         if (!d0) return JSON.stringify({ has: false })
-        await new Promise((r) => setTimeout(r, 700)) // 等入场动画结束，避免 transform 影响命中判定
+        await new Promise((r) => setTimeout(r, 700)) // wait for the entrance animation to end so transform does not affect hit testing
         const d = document.getElementById('agarmor-badge')
         if (!d) return JSON.stringify({ has: false, vanished: true })
         const r = d.getBoundingClientRect(), cs = getComputedStyle(d)
@@ -78,12 +78,12 @@ export async function run(cfg, { flags, opts, rest }) {
     out.pass = Boolean(inAsar) && out.pages.length > 0 &&
       out.pages.every((p) => p.has && p.inside && !p.covered && p.visible && String(p.text || '').trim() === 'Infinite N')
     if (flags.json) { console.log(JSON.stringify(out, null, 2)); return out.pass ? EXIT.OK : EXIT.ACTION }
-    log.raw('asar 内已装: ' + (inAsar ? '是' : '否'))
+    log.raw('installed in asar: ' + (inAsar ? 'yes' : 'no'))
     for (const p of out.pages) {
-      const state = p.has ? (p.inside && !p.covered && p.visible ? '可见' : `异常 inside=${p.inside} covered=${p.covered} visible=${p.visible}`) : '缺失'
+      const state = p.has ? (p.inside && !p.covered && p.visible ? 'visible' : `abnormal inside=${p.inside} covered=${p.covered} visible=${p.visible}`) : 'missing'
       log.raw(`  ${state}  ${p.url.slice(0, 60)}${p.rect ? '  rect=' + p.rect.join(',') : ''}`)
     }
-    log.raw(out.pass ? '角标自检 PASS' : '角标自检 FAIL')
+    log.raw(out.pass ? 'badge self-check PASS' : 'badge self-check FAIL')
     return out.pass ? EXIT.OK : EXIT.ACTION
   }
 

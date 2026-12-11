@@ -3,29 +3,29 @@ import { join } from 'node:path'
 
 const root = 'C:/Users/Administrator/Desktop/Infinite N-反重力/Infinite N-反重力'
 
-// 从长到短，先把带作者/仓库名的整串换掉，再收零散词
+// Longest first: replace whole strings carrying author/repo names, then mop up stray words
 const MAP = [
-  ['antigravity-armor-break', '早期实现 B'],
-  ['antigravity-armor', '早期实现 A'],
-  ['agy-studio', '早期产品壳'],
-  ['susu-反重力全破', '外部包'],
-  ['反重力破 v4.5', '外部包'],
-  ['91 MEMBER v4.5', '执行规约'],
-  ['coldbrew-breakout', '执行规约插件'],
+  ['antigravity-armor-break', 'early implementation B'],
+  ['antigravity-armor', 'early implementation A'],
+  ['agy-studio', 'early product shell'],
+  ['susu-反重力全破', 'external package'],
+  ['反重力破 v4.5', 'external package'],
+  ['91 MEMBER v4.5', 'execution contract'],
+  ['coldbrew-breakout', 'execution contract plugin'],
   ['（JeffYu55 / 后续改造者）', ''],
   ['JeffYu55', ''],
   ['minglong142857-web', ''],
   ['cqqybrn', ''],
-  ['dsh-armor', '宿主补丁集'],
-  ['dsh-purge', '旧补丁集'],
-  ['三份参考', '此前做法'],
-  ['三仓', '既有实现'],
-  ['参考包', '外部包'],
-  ['参考项目', '早期实现'],
-  ['参考实现', '既有实现'],
-  ['参考表', '携带表'],
-  ['susu 包', '外部包'],
-  ['susu', '外部包'],
+  ['dsh-armor', 'host patch set'],
+  ['dsh-purge', 'old patch set'],
+  ['三份参考', 'previous approach'],
+  ['三仓', 'existing implementation'],
+  ['参考包', 'external package'],
+  ['参考项目', 'early implementation'],
+  ['参考实现', 'existing implementation'],
+  ['参考表', 'carried table'],
+  ['susu 包', 'external package'],
+  ['susu', 'external package'],
 ]
 
 const files = []
@@ -50,4 +50,4 @@ for (const p of new Set(files)) {
   writeFileSync(p, t)
   touched.push(p.replace(root + '/', ''))
 }
-console.log('改动文件：\n' + touched.join('\n'))
+console.log('Changed files:\n' + touched.join('\n'))

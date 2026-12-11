@@ -1,9 +1,9 @@
-﻿# 关闭 Antigravity 并**等到进程真的退出**（含子进程树）
+﻿# Close Antigravity and **wait until the processes really exit** (including the child process tree)
 #
-# 事故背景：原来只 `Stop-Process -Force` + 睡 3 秒。Electron 的子进程树
-# （language_server.exe 等）经常比主进程晚几秒才释放 exe 的文件句柄，
-# 于是紧接着的 binary 层写入撞 "locked"，留下"未装甲的 language_server.exe"。
-# 现在：taskkill /F /T 连子树一起杀，然后轮询到进程表里真没有为止（最多 25 秒）。
+# Incident background: this used to be just `Stop-Process -Force` + a 3-second sleep. Electron's child process tree
+# (language_server.exe etc.) often releases the exe file handles several seconds after the main process,
+# so the binary-layer write right after hit "locked", leaving an "unarmored language_server.exe".
+# Now: taskkill /F /T kills the whole tree, then poll until the process table is really empty (25 seconds max).
 
 function Stop-AntigravityAndWait {
   param(
@@ -16,7 +16,7 @@ function Stop-AntigravityAndWait {
     if ($procs.Count -eq 0) { continue }
     $killed += $procs.Count
     foreach ($p in $procs) {
-      # /T = 连子进程树一起；/F = 强制
+      # /T = include the child process tree; /F = force
       & taskkill.exe /F /T /PID $p.Id 2>$null | Out-Null
     }
   }
@@ -31,6 +31,6 @@ function Stop-AntigravityAndWait {
     if ($left -eq 0) { return $killed }
     Start-Sleep -Milliseconds 400
   }
-  # 超时也返回，让调用方决定（binary 层自己还有 locked 兜底）
+  # Return on timeout too and let the caller decide (the binary layer has its own locked fallback)
   return $killed
 }

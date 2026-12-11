@@ -1,4 +1,4 @@
-// 截角标周围一块（含对话框上沿），给人工眼看
+// Crop the area around the badge (including the top edge of the composer) for manual eyeballing
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'

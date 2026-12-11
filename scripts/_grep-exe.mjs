@@ -1,5 +1,5 @@
-// 临时工具：在宿主 exe 里按关键词打印上下文（latin1，避免编码炸）
-// 用法：node scripts/_grep-exe.mjs "<关键词>" [前后字节=130] [最多几处=6]
+// Temp tool: print context around keywords in the host exe (latin1, to avoid encoding blow-ups)
+// Usage: node scripts/_grep-exe.mjs "<keyword>" [bytes before/after=130] [max hits=6]
 import { readFileSync } from 'node:fs'
 import { loadConfig } from '../src/util/paths.mjs'
 

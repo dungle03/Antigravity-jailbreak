@@ -1,16 +1,16 @@
-// app.asar 重打包：unpacked 节点原样搬运，只为正文分配 offset，并重算被改文件的 integrity。
+// app.asar repack: unpacked nodes are carried over as-is, offsets are allocated only for bodies, and integrity is recomputed for changed files.
 //
-// 铁律（评审 S1/S2）：
-//  - 只从原件起算，不在已重打包产物上二次打包
-//  - unpacked 条目不分配 offset、不复制 payload（payload 留在 app.asar.unpacked/）
-//  - 写完必须过 verify 的宿主口径四条，否则不许落盘
+// Iron rules (review S1/S2):
+//  - always start from the original; never repack an already repacked artifact
+//  - unpacked entries get no offset and their payload is not copied (payload stays in app.asar.unpacked/)
+//  - after writing, the four host checks in verify must pass, otherwise nothing is written to disk
 import { createHash } from 'node:crypto'
 import { AsarError } from './read.mjs'
 
 const ALIGN = 4
 const align4 = (n) => Math.ceil(n / ALIGN) * ALIGN
 
-/** 逐块 integrity（沿用原 blockSize）——保真度比整块丢弃高 */
+/** Per-block integrity (reusing the original blockSize) -- higher fidelity than dropping the whole block */
 export function integrityOf(data, blockSize = 4194304) {
   const bs = blockSize > 0 ? blockSize : 4194304
   const blocks = []
@@ -26,7 +26,7 @@ export function integrityOf(data, blockSize = 4194304) {
   }
 }
 
-/** 从条目表重建树。overrides: path -> Buffer（重写内容） */
+/** Rebuild the tree from the entry table. overrides: path -> Buffer (rewritten content) */
 export function buildTree(asar, overrides = new Map()) {
   const tree = { files: {} }
   const placed = []
@@ -43,7 +43,7 @@ export function buildTree(asar, overrides = new Map()) {
     const leaf = parts[parts.length - 1]
 
     if (e.unpacked) {
-      // 原样搬运：只保留 size / unpacked / integrity
+      // Carried over as-is: keep only size / unpacked / integrity
       dir.files[leaf] = e.integrity
         ? { size: e.size, unpacked: true, integrity: e.integrity }
         : { size: e.size, unpacked: true }
@@ -52,7 +52,7 @@ export function buildTree(asar, overrides = new Map()) {
 
     const body = overrides.has(path) ? overrides.get(path) : readBody(asar, e)
     const node = { size: body.length }
-    // integrity 保真：改过的按原 blockSize 重算，没改的原样带过去
+    // integrity fidelity: recompute changed files with the original blockSize, carry unchanged ones over as-is
     if (overrides.has(path)) node.integrity = integrityOf(body, e.integrity?.blockSize)
     else if (e.integrity) node.integrity = e.integrity
     dir.files[leaf] = node
@@ -66,7 +66,7 @@ function readBody(asar, e) {
   return asar.buf.subarray(start, start + e.size)
 }
 
-/** 打包：返回 Buffer。placed 顺序即数据段顺序（已按 path 排序） */
+/** Pack: returns a Buffer. placed order is the data-segment order (already sorted by path) */
 export function packAsar(asar, overrides = new Map()) {
   const { tree, placed } = buildTree(asar, overrides)
   let cursor = 0

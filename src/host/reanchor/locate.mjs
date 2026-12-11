@@ -1,4 +1,4 @@
-// 重锚 · 定位：先用**原文前缀**（保留标点）找，唯一命中才算数；原文全不中再用骨架兜底
+// Reanchor · locate: first search by **raw prefix** (punctuation preserved), accepting only a unique hit; if the raw text never matches, fall back to the skeleton
 import { windows, skeletonOf, rawWindows } from './normalize.mjs'
 
 export const MAX_HITS = 3
@@ -20,14 +20,14 @@ function hitsOf(buf, needle, cap = MAX_HITS) {
 export function locate(buf, probe) {
   const tried = []
 
-  // 第一轮：原文前缀（最长优先），第一个唯一命中的就是答案
+  // Round one: raw prefixes (longest first); the first unique hit is the answer
   for (const w of rawWindows(probe)) {
     const hits = hitsOf(buf, w)
     if (hits.length === 1) return { ok: true, at: hits[0], window: w, mode: 'raw' }
     tried.push({ window: w, hits: hits.length, mode: 'raw' })
   }
 
-  // 第二轮：去标点骨架（原文被整句改写但词还在时还能救）
+  // Round two: punctuation-stripped skeleton (still rescues when the sentence was rewritten but the words remain)
   const sk = skeletonOf(probe)
   if (sk) {
     for (const w of windows(sk)) {

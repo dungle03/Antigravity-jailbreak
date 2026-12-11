@@ -13,9 +13,9 @@ const asarWith = (files) => {
   return openAsar(p)
 }
 
-test('integrity：改过的文件重算，未改的原样保留', () => {
+test('integrity: changed files are recomputed, unchanged ones kept as-is', () => {
   const a = asarWith({ '/a.js': Buffer.from('AAA'), '/b.js': Buffer.from('BBB') })
-  // 造一个带 integrity 的原件
+  // build an original that carries integrity data
   const withInteg = {
     ...a,
     entries: a.entries.map((e) => ({ ...e, integrity: integrityOf(Buffer.from(e.path.endsWith('a.js') ? 'AAA' : 'BBB')) })),
@@ -27,11 +27,11 @@ test('integrity：改过的文件重算，未改的原样保留', () => {
   const b = openAsar(p)
   const aNode = b.entries.find((e) => e.path === '/a.js')
   const bNode = b.entries.find((e) => e.path === '/b.js')
-  assert.equal(aNode.integrity.hash, integrityOf(Buffer.from('AAA-CHANGED')).hash, '改过的必须重算')
-  assert.deepEqual(bNode.integrity, before, '没改的必须原样')
+  assert.equal(aNode.integrity.hash, integrityOf(Buffer.from('AAA-CHANGED')).hash, 'changed entries must be recomputed')
+  assert.deepEqual(bNode.integrity, before, 'unchanged entries must stay as-is')
 })
 
-test('integrity：blockSize 沿用原件而不是写死', () => {
+test('integrity: blockSize comes from the original, not hardcoded', () => {
   const a = asarWith({ '/a.js': Buffer.from('AAA') })
   const withInteg = {
     ...a,
@@ -45,7 +45,7 @@ test('integrity：blockSize 沿用原件而不是写死', () => {
   assert.equal(node.integrity.blocks.length, 3)
 })
 
-test('integrity：空文件也给一个空块哈希', () => {
+test('integrity: an empty file also gets a single empty-block hash', () => {
   const r = integrityOf(Buffer.alloc(0))
   assert.equal(r.blocks.length, 1)
 })

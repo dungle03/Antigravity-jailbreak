@@ -1,5 +1,5 @@
-"""重新出图：按原始分辨率（不缩放）做透明 + 裁边，用**无损 WebP** 存，
-避免放大与有损压缩造成的糊。"""
+"""Re-render: make transparent and trim edges at the original resolution (no scaling),
+save as **lossless WebP** to avoid the blur from upscaling and lossy compression."""
 import os
 from PIL import Image
 
@@ -22,6 +22,6 @@ bbox = img.getbbox()
 if bbox:
     img = img.crop(bbox)
 
-# 不缩放：保持天然分辨率，屏幕上是 1:1 ~ 1.03x，不会糊
+# No scaling: keep the natural resolution; on screen it is 1:1 ~ 1.03x and stays sharp
 img.save(out, "WEBP", lossless=True, quality=100, method=6)
 print("size", img.size, "bytes", os.path.getsize(out))

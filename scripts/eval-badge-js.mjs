@@ -1,4 +1,4 @@
-// 直接在页面里跑 BADGE_JS，把异常详情打出来
+// Run BADGE_JS directly in the page and print the exception details
 import { BADGE_JS } from '../src/layers/badge.mjs'
 
 const list = await (await fetch('http://127.0.0.1:9222/json')).json()

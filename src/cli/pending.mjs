@@ -1,21 +1,21 @@
-// S2-S5 的占位：先明确说"还没做"，不假装
+// Placeholder for S2-S5: say "not done yet" up front, do not pretend
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 
 const PLAN = {
-  install: 'S2/S3/S4 —— 分层安装（dry-run 默认）',
-  ensure: 'S4 —— 幂等自愈',
-  rollback: 'S4 —— 分层还原',
-  uninstall: 'S5 —— 全量逆放',
-  reanchor: 'S4 —— 重锚流水线',
-  divert: 'S3 —— 本地改道',
-  rules: 'S2 —— 规则注入位',
-  armor: 'S2 —— 装甲正文覆盖位',
+  install: 'S2/S3/S4 -- layered install (dry-run by default)',
+  ensure: 'S4 -- idempotent self-healing',
+  rollback: 'S4 -- layered rollback',
+  uninstall: 'S5 -- full reversal',
+  reanchor: 'S4 -- reanchor pipeline',
+  divert: 'S3 -- local divert',
+  rules: 'S2 -- rules injection slot',
+  armor: 'S2 -- armor body override slot',
 }
 
 export function run(cfg, cmd, { flags }) {
-  const stage = PLAN[cmd] || '未知'
-  log.warn(`${cmd}: 尚未实现（${stage}）`)
-  log.info('已就绪: status / verify / doctor / host probe / probe bank|measure|alive / selftest')
+  const stage = PLAN[cmd] || 'unknown'
+  log.warn(`${cmd}: not implemented yet (${stage})`)
+  log.info('ready: status / verify / doctor / host probe / probe bank|measure|alive / selftest')
   return flags.json ? console.log(JSON.stringify({ cmd, implemented: false, stage })) : EXIT.ACTION
 }

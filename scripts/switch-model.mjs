@@ -1,4 +1,4 @@
-// 切换模型档位：点开 composer 下方的模型按钮，选一个含 Flash 的选项
+// Switch model tier: open the model button below the composer and pick an option containing Flash
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const page = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
@@ -9,7 +9,7 @@ const call = (method, params) => new Promise((r) => { const id = ++idc; pending.
 await new Promise((r) => { ws.onopen = r })
 const ev = async (e) => (await call('Runtime.evaluate', { expression: e, returnByValue: true })).result?.result?.value
 
-// 找模型按钮（正文里显示当前模型名）
+// Find the model button (the body shows the current model name)
 const found = await ev(`(() => {
   const el = [...document.querySelectorAll('button,[role="button"],div,span')]
     .filter((x) => /Gemini .*(Hydrogen|Flash|Pro)/i.test((x.textContent || '').trim()))

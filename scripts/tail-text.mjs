@@ -1,4 +1,4 @@
-// 打出正文尾部，看客户端到底渲染了什么
+// Print the tail of the body to see what the client actually rendered
 const l = await (await fetch('http://127.0.0.1:9222/json')).json()
 const p = l.find((x) => x.type === 'page' && String(x.url).startsWith('https://127.0.0.1'))
 const ws = new WebSocket(p.webSocketDebuggerUrl)

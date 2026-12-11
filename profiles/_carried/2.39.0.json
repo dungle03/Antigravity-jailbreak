@@ -5,7 +5,7 @@
   "origin": {
     "carriedFrom": "2.36.0",
     "reanchored": true,
-    "note": "从 2.36.0 画像起：5 条死锚（Remy/Mango 政策工具、ALLOW/BLOCK/CONFIRM 枚举）已改绑到 2.39 新判官原句，另补 61 条覆盖 Destruction Auditor / reversible 判官 / Proctor / 评分器",
+    "note": "Starting from the 2.36.0 profile: 5 dead anchors (Remy/Mango policy tools, ALLOW/BLOCK/CONFIRM enum) rebound to the new 2.39 judge sentences, plus 61 more covering the Destruction Auditor / reversible judge / Proctor / scorer",
     "at": "2026-12-09T09:23:21.751Z"
   },
   "binary": {

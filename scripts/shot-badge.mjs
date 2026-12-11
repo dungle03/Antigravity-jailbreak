@@ -1,4 +1,4 @@
-// 像素级取证：截当前页存 PNG，并打印角标 rect
+// Pixel-level forensics: screenshot the current page to PNG and print the badge rect
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'

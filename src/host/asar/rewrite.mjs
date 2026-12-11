@@ -1,9 +1,9 @@
-// 常量重写：把 asar 里的端点常量改指本地（评审 S3）
+// Constant rewrite: point the endpoint constants inside the asar to localhost (review S3)
 //
-// 为什么不是字符串等长补丁：asar 不是 PE，整文件替换即可，长度随便；
-// 等长补空格会得到带尾空格的 URL。
-// 定位只认内容特征（同一文件里同时出现 LS_CLOUD_CODE_ENDPOINT 与 --cloud_code_endpoint），
-// 不写死 dist/languageServer.js 这种会变的路径。候选为 0 或超过 maxCandidates 就 blocked。
+// Why not an equal-length string patch: the asar is not a PE, whole-file replacement is fine and length does not matter;
+// equal-length space padding would produce a URL with trailing spaces.
+// Location relies only on content signatures (LS_CLOUD_CODE_ENDPOINT and --cloud_code_endpoint in the same file),
+// never hardcoding volatile paths like dist/languageServer.js. Zero candidates or more than maxCandidates means blocked.
 import { openAsar, readEntry, findByContent } from './read.mjs'
 
 export const LOCAL_HINT = '127.0.0.1:'
@@ -17,14 +17,14 @@ export function locateDefaultsModule(asar, spec = {}) {
   return { ok: true, path: hits[0], hits }
 }
 
-/** 提取形如 'https://...' 的单引号常量 */
+/** Extract single-quoted constants of the form 'https://...' */
 export function constantsOf(text) {
   return [...text.matchAll(/'https?:\/\/[^'\s]+'/g)].map((m) => m[0])
 }
 
 /**
- * 构建重写后的 overrides。
- * 已经指向本地 → changed=false（幂等）。
+ * Build the rewritten overrides.
+ * Already pointing to localhost -> changed=false (idempotent).
  */
 export function rewriteEndpoints(asar, { modulePath, base }) {
   const before = readEntry(asar, modulePath)

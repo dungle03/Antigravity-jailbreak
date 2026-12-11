@@ -1,9 +1,9 @@
-// 锚点：定位、命中、等长判定、三趟规划、重叠消解
+// Anchors: locate, hit, equal-length check, three-pass planning, overlap resolution
 //
-// 三趟顺序是历史验证过的，不能并趟：块/句补丁改过的行会让固定串与行级锚的字面边界变化。
-//   趟 A：整块安全段 + 逐句补丁   （重叠在此内部消解，A1）
-//   趟 B：固定串表               （在 A 的结果上重新定位）
-//   趟 C：行级表                 （在 A+B 的结果上重新定位，行内位置已变）
+// The three-pass order is historically proven and cannot be merged: lines changed by block/sentence patches shift the literal boundaries of fixed-string and line-level anchors.
+//   Pass A: whole safe block + per-sentence patches   (overlaps resolved within this pass, A1)
+//   Pass B: fixed-string table               (re-locate on A's result)
+//   Pass C: line-level table                 (re-locate on A+B's result, in-line positions have changed)
 import { applyEdits, collectEdits, countOccurrences, equalLength, resolveOverlaps } from '../util/bytes.mjs'
 
 export function anchorStats(buf, probe) {
@@ -11,7 +11,7 @@ export function anchorStats(buf, probe) {
   return { probe: String(probe || '').slice(0, 48), hits }
 }
 
-/** 块补丁：起止锚都要在，且替换必须放得下 */
+/** Block patch: both start and end anchors must be present, and the replacement must fit */
 export function blockFit(buf, block) {
   if (!block?.startAnchor || !block?.endAnchor || !block?.replacement) return { ok: false, why: 'block-incomplete' }
   const s = buf.indexOf(Buffer.from(block.startAnchor, 'utf8'))
@@ -26,8 +26,8 @@ export function blockFit(buf, block) {
 }
 
 /**
- * 规划全部编辑（不写入）。返回 { edits, report, total }。
- * report.block 会明确给出 ok/why —— TOO LONG 不再是静默跳过（A5）。
+ * Plan all edits (without writing). Returns { edits, report, total }.
+ * report.block explicitly reports ok/why -- TOO LONG is no longer silently skipped (A5).
  */
 export function planEdits(buf, profile) {
   const maxLine = profile?.binary?.maxLine ?? 1400
@@ -44,7 +44,7 @@ export function planEdits(buf, profile) {
     (profile?.fixedPatches?.length || 0) +
     (profile?.linePatches?.length || 0)
 
-  // 趟 A
+  // Pass A
   const a = []
   if (profile?.blockReplacement) {
     const bf = blockFit(buf, profile.blockReplacement)
@@ -65,7 +65,7 @@ export function planEdits(buf, profile) {
   report.overlapsClipped += ra.clipped
   const afterA = applyEdits(buf, ra.edits).out
 
-  // 趟 B
+  // Pass B
   const b = collectEdits(afterA, profile?.fixedPatches || [], { mode: 'substring' })
   for (const e of b.edits) e.entry = 2000 + e.entry
   report.fixed = b.edits.length
@@ -76,7 +76,7 @@ export function planEdits(buf, profile) {
   const rb = resolveOverlaps([...b.edits])
   const afterB = applyEdits(afterA, rb.edits).out
 
-  // 趟 C
+  // Pass C
   const c = collectEdits(afterB, profile?.linePatches || [], { mode: 'line', maxLine })
   for (const e of c.edits) e.entry = 3000 + e.entry
   report.line = c.edits.length
@@ -89,10 +89,10 @@ export function planEdits(buf, profile) {
   const edits = [...ra.edits, ...rb.edits, ...rc.edits]
   const final = applyEdits(buf, edits).out
 
-  // 逐条目记账。三种去向：
-  //   covered —— 产生了编辑
-  //   consumed —— 锚文本已被前一趟吃掉（多趟设计的正常结果，不算失败）
-  //   missed  —— 文本仍在最终结果里却没被改（fit 失败/行超长，这才要报）
+  // Per-entry accounting. Three outcomes:
+  //   covered -- an edit was produced
+  //   consumed -- the anchor text was already consumed by an earlier pass (normal outcome of the multi-pass design, not a failure)
+  //   missed  -- the text is still in the final result but was not changed (fit failure / line too long -- this one must be reported)
   const edited = new Set(edits.map((e) => e.entry).filter((x) => x !== undefined))
   const buckets = { covered: 0, consumed: 0, missed: 0 }
   const missedDetail = []

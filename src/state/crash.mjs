@@ -1,4 +1,4 @@
-// 常驻进程不得静默死：任何未捕获异常只落盘 + 记日志，不退出
+// A resident process must never die silently: any uncaught exception is only written to disk + logged, never exits
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureDir } from '../util/fs.mjs'
